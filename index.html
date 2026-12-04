@@ -7249,7 +7249,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
         <section id="tab-notifications" class="hidden space-y-8">
             <div class="bg-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-xl">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-                    <div><h2 class="text-2xl font-bold text-white"><i class="fa-solid fa-bell text-cyan-400 mr-2"></i>個人通知</h2><p class="text-sm text-slate-500 mt-1">案件報告審核狀況、退件原因與重新送件狀態。</p></div>
+                    <div><h2 class="text-2xl font-bold text-white"><i class="fa-solid fa-bell text-cyan-400 mr-2"></i>個人通知</h2><p class="text-sm text-slate-500 mt-1">案件報告審核、退件、重新送件與警消獎懲登記通知。</p></div>
                     <div class="flex items-center gap-2">
                         <span id="notification-tab-count" class="px-3 py-1.5 rounded-full bg-slate-950 border border-slate-800 text-xs text-slate-400">0 則通知</span>
                         <button type="button" onclick="deleteAllPersonalNotifications()" class="px-3 py-2 rounded-xl bg-red-600/10 hover:bg-red-600/20 border border-red-500/25 text-red-300 hover:text-red-200 text-xs font-semibold transition whitespace-nowrap" title="刪除目前帳號的所有個人通知">
@@ -12979,6 +12979,33 @@ async function republishAnnouncement(id) {
                 wrap.append(card);
             }
         }
+        // V2.2｜獎懲登記通知：沿用原有個人通知集合，不另外建立資料庫或修改案件。
+        // 只在首次正式登記成功後送出；修改既有獎懲不重複寄送。
+        async function ntpcSendPunishmentRecordNotice(dept,recordId,record,recipientAccount){
+            const account=String(recipientAccount||'').trim();
+            if(!account)throw new Error('找不到被登記者的登入帳號，未發送通知');
+            if(!['police','fire'].includes(dept)||!['reward','punishment'].includes(record?.type))throw new Error('獎懲通知資料類型不正確');
+            const isReward=record.type==='reward';
+            const deptLabel=dept==='fire'?'消防':'警務';
+            const typeLabel=isReward?'獎勵':'懲處';
+            const message=[
+                `您已被登記${deptLabel}${typeLabel}。`,
+                `登記項目：${String(record.item||((record.items||[]).join('、'))||'未註明')}`,
+                record.reason?`登記原因：${String(record.reason).slice(0,800)}`:'',
+                `登記人：${String(record.authorName||record.authorAccount||'未註明')}`
+            ].filter(Boolean).join('\n');
+            const notification={
+                type:'punishment-record',department:dept,caseId:String(recordId),
+                punishmentKind:record.type,recipientAccount:account,
+                recipientAccountNormalized:account.toLowerCase(),status:'issued',
+                title:`${deptLabel}${typeLabel}登記通知`,message,
+                timestamp:Date.now(),read:false
+            };
+            // 固定文件 ID：相同的獎懲紀錄不會因重試而產生多則通知。
+            const notificationId='punish-'+dept+'-'+String(recordId).replace(/[^a-zA-Z0-9_-]/g,'_');
+            await fm.setDoc(fm.doc(db,'reportNotifications',notificationId),notification);
+        }
+
         async function ntpcSaveFirePunishment(event){
             event.preventDefault();if(ntpcFirePunishSaving)return;
             if(!ntpcCanPublishFirePunishment()){showToast('消防獎懲登記權限不足。','error','權限不足');return;}
@@ -12990,10 +13017,20 @@ async function republishAnnouncement(id) {
             try{
                 const id=ntpcFirePunishEditId||`FPN-${now}-${Math.random().toString(36).slice(2,7)}`;
                 const doc=fm.doc(db,'firePunishments',id);
-                if(ntpcFirePunishEditId)await fm.updateDoc(doc,{...payload,updatedAt:now,updatedBy:currentUser.account});
+                const isNewRecord=!ntpcFirePunishEditId;
+                if(!isNewRecord)await fm.updateDoc(doc,{...payload,updatedAt:now,updatedBy:currentUser.account});
                 else await fm.setDoc(doc,{...payload,id,timestamp:now});
+                // 先確認消防登記成功；通知失敗不回滾已存在的獎懲紀錄。
+                let noticeError=null;
+                if(isNewRecord){
+                    const rosterUser=ntpcFirePunishmentRoster().find(u=>String(u.account||u.staff||'').toLowerCase()===String(memberSel.value||'').toLowerCase());
+                    try{await ntpcSendPunishmentRecordNotice('fire',id,payload,rosterUser?.account||'');}
+                    catch(error){noticeError=error;console.warn('消防獎懲已儲存，個人通知寄送失敗：',error);}
+                }
                 if(ntpcFirePunishmentLoaded){const existing=ntpcFirePunishments.find(x=>x.docId===id);if(existing)Object.assign(existing,payload);else ntpcFirePunishments.unshift({...payload,docId:id,id,timestamp:now});ntpcRenderFirePunishments();}
-                document.getElementById('modal-fire-punishment').classList.add('hidden');showToast('消防獎懲已成功儲存。','success','成功');
+                document.getElementById('modal-fire-punishment').classList.add('hidden');
+                if(noticeError)showToast('消防獎懲已儲存，但個人通知未送達：'+(noticeError.message||noticeError),'warning','通知未送達');
+                else showToast('消防獎懲已成功儲存。','success','成功');
             }catch(e){showToast('消防獎懲寫入失敗：'+e.message,'error','失敗');}
             finally{ntpcFirePunishSaving=false;document.getElementById('fire-punish-save').disabled=false;}
         }
@@ -14350,7 +14387,17 @@ async function republishAnnouncement(id) {
             const noteCaseKeys=new Set(notes.filter(n=>n.type==='report' && n.caseId && n.status==='pending').map(n=>`${n.department||''}:${n.caseId}`));
             const statusCards=pending.filter(r=>!finalizedCaseKeys.has(`${r.__dept||''}:${r.caseId||''}`) && !noteCaseKeys.has(`${r.__dept||''}:${r.caseId||''}`)).map(r=>`<div class="rounded-2xl border border-amber-500/30 bg-amber-950/10 p-5"><div class="flex items-start gap-3"><i class="fa-solid fa-hourglass-half text-amber-400 mt-1"></i><div class="flex-1 min-w-0"><div class="flex flex-wrap items-center gap-2"><span class="font-bold text-white">${r.title||'未命名案件'}</span><span class="text-[11px] font-mono text-slate-500">${r.caseId||'--'}</span><span class="px-2 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300">審核中</span></div><div class="text-xs text-slate-400 mt-2">送件時間：${formatDateTime(r.submittedAt||r.timestamp)}</div></div></div></div>`).join('');
             const reviewerCards=reviewerPending.map(r=>{const isEMS=r.__dept==='ems'; const isWanted=r.__dept==='wanted'; const isFire=r.__dept==='fire'||isEMS; const deptName=isWanted?'通緝':(isEMS?'EMS':(isFire?'消防':'警察')); const icon=isWanted?'fa-handcuffs':(isEMS?'fa-truck-medical':(isFire?'fa-fire-flame-curved':'fa-shield-halved')); const color=isWanted?'rose':(isEMS?'rose':(isFire?'red':'blue')); return `<div class="rounded-2xl border border-${color}-500/35 bg-${color}-950/15 p-5 shadow-lg"><div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4"><div class="flex items-start gap-3 min-w-0"><div class="w-10 h-10 rounded-xl bg-${color}-500/15 border border-${color}-500/20 flex items-center justify-center text-${color}-400 shrink-0"><i class="fa-solid ${icon}"></i></div><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><span class="font-bold text-white">${r.title||'未命名案件'}</span><span class="text-[11px] font-mono text-slate-500">${r.caseId||'--'}</span><span class="px-2 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300">${deptName}待審</span></div><div class="text-xs text-slate-400 mt-1">寄件人：${ntpcV22ReportWithAvatarHtml(r)}</div><div class="text-xs text-slate-500 mt-1">送件時間：${formatDateTime(r.submittedAt||r.timestamp)}</div></div></div><button type="button" onclick="${isWanted?'viewPendingWantedDetail':(isEMS?'viewPendingEMSReportDetail':(isFire?'viewPendingFireReportDetail':'viewPendingPoliceReportDetail'))}('${r.caseId}')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold whitespace-nowrap">查看並審核</button></div></div>`;}).join('');
-            const noteCards=notes.map(n=>{const rejectedNote=n.status==='rejected',approved=n.status==='approved'; const cls=rejectedNote?'border-red-500/40 bg-red-950/25':approved?'border-emerald-500/25 bg-emerald-950/15':'border-amber-500/25 bg-amber-950/10'; const icon=rejectedNote?'fa-circle-xmark text-red-400':approved?'fa-circle-check text-emerald-400':'fa-hourglass-half text-amber-400'; return `<div class="rounded-2xl border ${cls} p-5"><div class="flex items-start gap-3"><i class="fa-solid ${icon} mt-1"></i><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="font-bold text-white">${n.title||'案件通知'}</span><span class="text-[11px] font-mono text-slate-500">${n.caseId||''}</span><span class="px-2 py-1 rounded-full text-[11px] font-semibold ${rejectedNote?'bg-red-500/15 text-red-300':approved?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-300'}">${rejectedNote?'退件':approved?'審核完成':'案件通知'}</span></div><p class="text-sm text-slate-300 mt-2 whitespace-pre-wrap">${n.message||''}</p><div class="flex items-center justify-between gap-3 mt-2"><span class="text-[11px] text-slate-500">${formatDateTime(n.timestamp)}</span><button type="button" onclick="removePersonalNotification('${n.docId}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-600/20 text-slate-400 hover:text-red-300 text-[11px]"><i class="fa-solid fa-trash mr-1"></i>移除通知</button></div></div></div></div>`;}).join('');
+            const noteCards=notes.map(n=>{
+                const punishmentNotice=n.type==='punishment-record';
+                const reward=punishmentNotice&&n.punishmentKind==='reward';
+                const penalty=punishmentNotice&&n.punishmentKind==='punishment';
+                const rejectedNote=n.status==='rejected',approved=n.status==='approved';
+                const cls=reward?'border-emerald-500/50 bg-emerald-950/25':penalty?'border-red-500/50 bg-red-950/25':rejectedNote?'border-red-500/40 bg-red-950/25':approved?'border-emerald-500/25 bg-emerald-950/15':'border-amber-500/25 bg-amber-950/10';
+                const icon=reward?'fa-award text-emerald-400':penalty?'fa-triangle-exclamation text-red-400':rejectedNote?'fa-circle-xmark text-red-400':approved?'fa-circle-check text-emerald-400':'fa-hourglass-half text-amber-400';
+                const badge=reward?'bg-emerald-500/15 text-emerald-300':penalty?'bg-red-500/15 text-red-300':rejectedNote?'bg-red-500/15 text-red-300':approved?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-300';
+                const label=reward?'獎勵登記':penalty?'懲處登記':rejectedNote?'退件':approved?'審核完成':'案件通知';
+                return `<div class="rounded-2xl border ${cls} p-5"><div class="flex items-start gap-3"><i class="fa-solid ${icon} mt-1"></i><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="font-bold text-white">${ntpcEsc(n.title||'個人通知')}</span><span class="text-[11px] font-mono text-slate-500">${ntpcEsc(n.caseId||'')}</span><span class="px-2 py-1 rounded-full text-[11px] font-semibold ${badge}">${label}</span></div><p class="text-sm text-slate-300 mt-2 whitespace-pre-wrap">${ntpcEsc(n.message||'')}</p><div class="flex items-center justify-between gap-3 mt-2"><span class="text-[11px] text-slate-500">${formatDateTime(n.timestamp)}</span><button type="button" onclick="removePersonalNotification('${ntpcEsc(n.docId||'')}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-600/20 text-slate-400 hover:text-red-300 text-[11px]"><i class="fa-solid fa-trash mr-1"></i>移除通知</button></div></div></div></div>`;
+            }).join('');
             if(host) host.innerHTML=(reviewerCards+statusCards+noteCards)||'<div class="text-sm text-slate-500 text-center py-10">目前沒有案件審核通知。</div>';
 
             const historyCards=rejected.map(r=>{ const editAction=r.__dept==='wanted'?`openLookupPost('wanted','${r.caseId}')`:r.__dept==='ems'?`openEMSReportModal('${r.caseId}')`:`openEditReportModal('${r.__dept}-pending-report','${r.caseId}')`; const removeAction=r.__dept==='wanted'?`deleteLookupPendingRecord('wanted','${r.caseId}')`:r.__dept==='ems'?`removeRejectedReport('ems','${r.caseId}')`:`removeRejectedReport('${r.__dept}','${r.caseId}')`; return `<div class="rounded-2xl border-2 border-red-500/40 bg-red-950/35 p-5 shadow-lg shadow-red-950/20"><div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3"><div class="flex items-start gap-3"><div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/20 flex items-center justify-center text-red-400 shrink-0"><i class="fa-solid fa-rotate-left"></i></div><div><div class="flex flex-wrap items-center gap-2"><h4 class="font-bold text-white">${r.title||'未命名案件'}</h4><span class="text-[11px] font-mono text-red-300">${r.caseId||'--'}</span><span class="px-2 py-1 rounded-full text-[11px] font-bold bg-red-500/20 text-red-300">已退件</span></div><div class="text-xs text-slate-400 mt-1">退件時間：${formatDateTime(r.reviewedAt||r.updatedAt)}</div></div></div><div class="flex flex-wrap gap-2"><button type="button" onclick="${editAction}" class="px-3 py-2 rounded-lg bg-red-600/20 hover:bg-red-600/30 text-red-200 text-xs font-semibold min-h-[42px]">重新編輯送件</button><button type="button" onclick="${removeAction}" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-red-600/20 text-slate-300 hover:text-red-300 text-xs font-semibold min-h-[42px]"><i class="fa-solid fa-trash mr-1"></i>移除案件</button></div></div><div class="mt-4 rounded-xl bg-red-950/50 border border-red-500/20 p-4"><div class="text-[11px] text-red-300 font-semibold mb-1">退件原因</div><div class="text-sm text-red-100 whitespace-pre-wrap">${r.rejectionReason||'未提供退件原因'}</div></div><div class="mt-4 text-sm text-slate-300 line-clamp-3 whitespace-pre-wrap">${r.content||''}</div></div>`; }).join('');
@@ -14364,11 +14411,13 @@ async function republishAnnouncement(id) {
                     profileItems.push(`<div class="rounded-2xl border border-red-500/40 bg-red-950/25 p-4"><div class="flex flex-wrap items-center gap-2"><div class="font-bold text-red-200">案件 ${r.caseId||'--'} 已退件</div><span class="px-2 py-1 rounded-full text-[10px] font-semibold bg-red-500/15 text-red-300">退件</span></div><div class="text-xs text-red-300 mt-1">${r.rejectionReason||'未提供退件原因'}</div><div class="text-[11px] text-slate-500 mt-2">${formatDateTime(r.reviewedAt||r.updatedAt||r.submittedAt)}</div></div>`);
                 });
                 notes.slice(0,5).forEach(n=>{
-                    const rejectedNote=n.status==='rejected', approved=n.status==='approved';
-                    const cls=rejectedNote?'border-red-500/40 bg-red-950/25':approved?'border-emerald-500/25 bg-emerald-950/15':'border-amber-500/25 bg-amber-950/10';
-                    const badge=rejectedNote?'bg-red-500/15 text-red-300':approved?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-300';
-                    const label=rejectedNote?'退件':approved?'審核完成':'審核中';
-                    profileItems.push(`<div class="rounded-2xl border ${cls} p-4"><div class="flex flex-wrap items-center gap-2"><div class="font-bold text-slate-200">${n.title||'案件通知'}</div>${n.caseId?`<span class="text-[11px] font-mono text-slate-500">${n.caseId}</span>`:''}<span class="px-2 py-1 rounded-full text-[10px] font-semibold ${badge}">${label}</span></div><p class="text-sm text-slate-300 mt-1 whitespace-pre-wrap">${n.message||'案件狀態已更新。'}</p><span class="text-[11px] text-slate-500">${formatDateTime(n.timestamp)}</span></div>`);
+                    const reward=n.type==='punishment-record'&&n.punishmentKind==='reward';
+                    const penalty=n.type==='punishment-record'&&n.punishmentKind==='punishment';
+                    const rejectedNote=n.status==='rejected',approved=n.status==='approved';
+                    const cls=reward?'border-emerald-500/50 bg-emerald-950/25':penalty?'border-red-500/50 bg-red-950/25':rejectedNote?'border-red-500/40 bg-red-950/25':approved?'border-emerald-500/25 bg-emerald-950/15':'border-amber-500/25 bg-amber-950/10';
+                    const badge=reward?'bg-emerald-500/15 text-emerald-300':penalty?'bg-red-500/15 text-red-300':rejectedNote?'bg-red-500/15 text-red-300':approved?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-300';
+                    const label=reward?'獎勵登記':penalty?'懲處登記':rejectedNote?'退件':approved?'審核完成':'審核中';
+                    profileItems.push(`<div class="rounded-2xl border ${cls} p-4"><div class="flex flex-wrap items-center gap-2"><div class="font-bold text-slate-200">${ntpcEsc(n.title||'個人通知')}</div>${n.caseId?`<span class="text-[11px] font-mono text-slate-500">${ntpcEsc(n.caseId)}</span>`:''}<span class="px-2 py-1 rounded-full text-[10px] font-semibold ${badge}">${label}</span></div><p class="text-sm text-slate-300 mt-1 whitespace-pre-wrap">${ntpcEsc(n.message||'案件狀態已更新。')}</p><span class="text-[11px] text-slate-500">${formatDateTime(n.timestamp)}</span></div>`);
                 });
                 profileHost.innerHTML=profileItems.length?profileItems.join(''):'<div class="text-sm text-slate-500 text-center py-6">目前沒有案件審核通知。</div>';
             }
@@ -16170,8 +16219,12 @@ async function republishAnnouncement(id) {
                     const date=ntpcPunishmentDateSelection('police');
                     if(date&&now>=date.start&&now<date.end)appData.policePunishments.unshift({docId:id,id,...newPunish});
                 }
+                let noticeError=null;
+                try{await ntpcSendPunishmentRecordNotice('police',id,newPunish,memberAcc);}
+                catch(error){noticeError=error;console.warn('警用獎懲已發布，個人通知寄送失敗：',error);}
                 closeModal('modal-punishment');renderPolicePunishments();updateAccessLocks();
-                showToast('警用獎懲公告已成功發布。','success','發布成功');
+                if(noticeError)showToast('警用獎懲已發布，但個人通知未送達：'+(noticeError.message||noticeError),'warning','通知未送達');
+                else showToast('警用獎懲公告已成功發布。','success','發布成功');
             }catch(e){showToast('雲端寫入失敗：'+(e?.message||e),'error','發布失敗');}
             finally{if(submitButton)submitButton.disabled=false;}
         }
