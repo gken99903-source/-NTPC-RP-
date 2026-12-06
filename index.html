@@ -9157,6 +9157,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                         <label class="flex items-center gap-2 min-h-[44px] p-2 border border-slate-800 rounded-lg"><input type="checkbox" name="report-support-unit" value="海巡署北部分署第八岸巡隊"><span>海巡署北部分署第八岸巡隊</span></label>
                         <label class="flex items-center gap-2 min-h-[44px] p-2 border border-slate-800 rounded-lg"><input type="checkbox" name="report-support-unit" value="交通分隊"><span>交通分隊</span></label>
                         <label class="flex items-center gap-2 min-h-[44px] p-2 border border-slate-800 rounded-lg"><input type="checkbox" name="report-support-unit" value="新莊分局"><span>新莊分局</span></label>
+                            <label class="flex items-center gap-2 min-h-[44px] p-2 border border-slate-800 rounded-lg"><input type="checkbox" name="report-support-unit" value="國道公路警察局第一公路警察大隊 泰山分隊"><span>國道公路警察局第一公路警察大隊 泰山分隊</span></label>
                         <label class="flex items-center gap-2 min-h-[44px] p-2 border border-slate-800 rounded-lg"><input type="checkbox" name="report-support-unit" value="消防局第二救災救護大隊"><span>消防局第二救災救護大隊</span></label>
                     </div></details></div>
                 </div>
@@ -9329,7 +9330,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                         </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                        <select id="edit-user-police-division" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"><option value="">警察所屬單位</option><option>偵查隊</option><option>霹靂小組</option><option>海巡署北部分署第八岸巡隊</option><option>交通分隊</option><option>新莊分局</option></select>
+                        <select id="edit-user-police-division" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"><option value="">警察所屬單位</option><option>偵查隊</option><option>霹靂小組</option><option>海巡署北部分署第八岸巡隊</option><option>交通分隊</option><option>新莊分局</option><option>國道公路警察局第一公路警察大隊 泰山分隊</option></select>
                         <select id="edit-user-fire-division" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"><option value="">消防所屬單位</option><option>消防局第二救災救護大隊</option></select>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3" id="edit-department-roles">
@@ -9491,7 +9492,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                         </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                        <select id="new-user-police-division" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"><option value="">警察所屬單位</option><option>偵查隊</option><option>霹靂小組</option><option>海巡署北部分署第八岸巡隊</option><option>交通分隊</option><option>新莊分局</option></select>
+                        <select id="new-user-police-division" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"><option value="">警察所屬單位</option><option>偵查隊</option><option>霹靂小組</option><option>海巡署北部分署第八岸巡隊</option><option>交通分隊</option><option>新莊分局</option><option>國道公路警察局第一公路警察大隊 泰山分隊</option></select>
                         <select id="new-user-fire-division" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"><option value="">消防所屬單位</option><option>消防局第二救災救護大隊</option></select>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3" id="new-department-roles">
@@ -13136,6 +13137,8 @@ async function republishAnnouncement(id) {
             return {...jxHospitalSummary(count?[item]:[]),units:count,settled:ended,revenueAt:ended?endMs:null,insuranceConfirmed:covered};
         }
         function jxHospitalReceiptBilling(data){
+            // 健保申報項目不可在「尚未確認保險狀態」時默默歸入個人自費。
+            if(!['yes','no'].includes(data.insuranceEligible))throw Error('請先確認是否具有健康保險，再計算收據；健保申報項目不會在未確認時自動算成自費。');
             const insured=jxHospitalInsured(data),entries=[];
             for(const [key,label] of Object.entries(JX_MONEY_LABELS)){
                 const amount=Number(data[key]||0);
@@ -13164,7 +13167,7 @@ async function republishAnnouncement(id) {
             const el=form.querySelector('[data-jx-price-index="'+i+'"]'),n=Number(el?.value||0);
             if(!Number.isSafeInteger(n)||n<0||n>100)throw Error('收費價目表項目次數須為 0～100 的整數');return n;
         });}
-        function jxHospitalInsuranceMarkup(){return '<div class="rounded-xl border border-sky-500/25 bg-slate-950/65 p-3 space-y-3"><label class="block text-xs font-semibold text-teal-200">健康保險狀態（輸入身分證末五碼查詢）<input name="healthInsuranceStatus" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-200" readonly placeholder="尚未查詢"></label><label class="block text-xs text-slate-200">是否確認具有健康保險（用於計價）<select name="insuranceEligible" class="block mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white"><option value="no">無保險或尚未核實（不享健保給付）</option><option value="yes">已確認持有健康保險</option></select></label><p class="text-xs text-slate-400">系統會嘗試由市民紀錄帶入。無法查詢時請依核對結果選擇；無健保者由個人支付全額。</p></div>';}
+        function jxHospitalInsuranceMarkup(requireConfirmation=false){return '<div class="rounded-xl border border-sky-500/25 bg-slate-950/65 p-3 space-y-3"><label class="block text-xs font-semibold text-teal-200">健康保險狀態（輸入身分證末五碼查詢）<input name="healthInsuranceStatus" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-200" readonly placeholder="尚未查詢"></label><label class="block text-xs text-slate-200">是否確認具有健康保險（用於計價）<select name="insuranceEligible" '+(requireConfirmation?'required ':'')+'class="block mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white">'+(requireConfirmation?'<option value="">請先選擇健保狀態（未確認不計算）</option>':'')+'<option value="no">'+(requireConfirmation?'已確認無健保（全部自費）':'無保險或尚未核實（不享健保給付）')+'</option><option value="yes">已確認持有健康保險</option></select></label><p class="text-xs text-slate-400">'+(requireConfirmation?'收據中的「健保申報項目」在確認有健保時按原規則以 90% 健保、10% 自費分攤；未選擇保險狀態不會計價。選擇無健保才會全數列為自費。':'系統會嘗試由市民紀錄帶入。無法查詢時請依核對結果選擇；無健保者由個人支付全額。')+'</p></div>';}
         function jxHospitalBillingCard(title,summary,extra=''){
             return '<section class="rounded-2xl border border-teal-500/35 bg-teal-950/15 p-4 sm:p-5 space-y-2"><h4 class="font-bold text-teal-200">'+jxHospitalEsc(title)+'</h4>'+extra+'<div class="text-sm text-slate-300">'+summary.items.map(e=>'<div class="flex justify-between gap-3 border-b border-slate-700/50 py-1"><span>'+jxHospitalEsc(e.name)+' ×'+e.quantity+'</span><span class="text-right">健保 '+jxCurrency(e.insurance)+'／自費 '+jxCurrency(e.selfpay)+'</span></div>').join('')+'</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-sm"><div class="rounded-xl bg-slate-900 p-3">健保給付<br><b class="text-sky-300">'+jxCurrency(summary.insurance)+'</b></div><div class="rounded-xl bg-slate-900 p-3">個人自費<br><b class="text-amber-300">'+jxCurrency(summary.selfpay)+'</b></div><div class="rounded-xl bg-slate-900 p-3">合計營業額<br><b class="text-teal-300">'+jxCurrency(summary.total)+'</b></div></div></section>';
         }
@@ -13243,7 +13246,7 @@ async function republishAnnouncement(id) {
                     name.value=String(citizen.name);name.dataset.jxAutoFilled='1';
                 }
                 if(status){status.value=citizen?(citizen.healthInsurance===true?'已持有健康保險':'未持有健康保險'):'查無可核對的市民資料';status.placeholder='';}
-                const choice=root.querySelector('[name="insuranceEligible"]');if(choice&&citizen)choice.value=citizen.healthInsurance===true?'yes':'no';
+                const choice=root.querySelector('[name="insuranceEligible"]');if(choice&&citizen&&choice.dataset.jxManualChoice!=='1')choice.value=citizen.healthInsurance===true?'yes':'no';
                 if(root.id==='jx-hospital-form')jxHospitalUpdateBilling();
             }catch(error){
                 console.warn('嘉蕭末五碼按需查詢失敗：',error);
@@ -13289,7 +13292,9 @@ async function republishAnnouncement(id) {
             }).join('');
             const extra=type==='receipt'?jxHospitalTariffMarkup():'';
             const billing=type==='admission'||type==='receipt'||type==='registration'?'<section id="jx-hospital-billing-preview" class="space-y-3" aria-live="polite"></section>':'';
-            document.getElementById('jx-hospital-form-fields').innerHTML=(['visit','registration','admission','receipt'].includes(type)?jxHospitalInsuranceMarkup():'')+sections+extra+billing;
+            document.getElementById('jx-hospital-form-fields').innerHTML=(['visit','registration','admission','receipt'].includes(type)?jxHospitalInsuranceMarkup(type==='receipt'):'')+sections+extra+billing;
+            const insuranceChoice=f.elements.insuranceEligible;
+            if(insuranceChoice)insuranceChoice.addEventListener('change',()=>{insuranceChoice.dataset.jxManualChoice='1';});
             if(type==='admission'){
                 const hint=document.createElement('p');hint.className='text-xs text-slate-400 mt-3';
                 hint.textContent='RP 計費：每滿或未滿 5 分鐘計一個單位。未出院只顯示試算；出院並結算後才入月營收。表列病房價格已拆健保與自費，絕不重複折抵 90%。';
@@ -13376,7 +13381,7 @@ async function republishAnnouncement(id) {
                 }else details[key]=String(raw).trim();
             }
             details.healthInsuranceStatus=String(form.elements.healthInsuranceStatus?.value||'').trim();
-            details.insuranceEligible=String(form.elements.insuranceEligible?.value||'no');
+            details.insuranceEligible=String(form.elements.insuranceEligible?.value||(type==='receipt'?'':'no'));
             if(type==='receipt')details.priceQuantities=jxHospitalPriceQuantities(form);
             return details;
         }
@@ -13392,7 +13397,7 @@ async function republishAnnouncement(id) {
                     preview.innerHTML=jxHospitalBillingCard('掛號費用（'+(data.feeCollected?'已收費':'尚未確認收費')+'）',billing,'<p class="text-xs text-amber-200">未勾選已收費，不計入月營收；同一掛號如已收款，收據請勿重複計入。</p>');
                 }else if(jxHospitalActiveType==='receipt'){
                     const billing=jxHospitalReceiptBilling(data);
-                    preview.innerHTML=jxHospitalBillingCard('嘉蕭醫學大學 附設嘉蕭醫院｜收據費用統計',billing,'<p class="text-xs text-slate-400">醫療費手填項目按 90%／10% 分攤；表列項目直接按健保與自費金額計算。</p>');
+                    preview.innerHTML=jxHospitalBillingCard('嘉蕭醫學大學 附設嘉蕭醫院｜收據費用統計',billing,'<p class="text-xs '+(data.insuranceEligible==='no'?'text-amber-200':'text-slate-400')+'">'+(data.insuranceEligible==='no'?'目前選擇「無健保」，因此健保申報項目也會全額列入自費；如果患者有健保，請修改上方保險狀態。':'已確認有健保：手填醫療費按 90% 健保／10% 自費分攤；表列項目按各自的健保及自費金額計算。')+'</p>');
                 }else if(jxHospitalActiveType==='admission'){
                     if(!data.roomType||!data.admissionDate||!data.admissionTime){preview.innerHTML='<p class="text-sm text-slate-400">填妥入院日期、時間及病房類型後顯示即時計費。</p>';return;}
                     const billing=jxHospitalWardBilling(data,true);
@@ -16121,6 +16126,8 @@ async function republishAnnouncement(id) {
         function getPolicePunishmentDepartment(user = currentUser) {
             const raw = String(user?.policeDivision || '').trim();
             if (!raw) return ''; // 未設定所屬單位（例如管理中心）時，不假設其隸屬某分局。
+            // 國道公路警察局為獨立機關，不應再加上新北市政府警察局前綴。
+            if (raw === '國道公路警察局第一公路警察大隊 泰山分隊') return raw;
             // 兼容先前儲存的 RP 前綴與已含完整警察局名稱的帳號資料，避免重複拼接。
             const division = raw
                 .replace(/^新北市\s*RP\s*[｜|]?\s*警務\s*[｜|]?\s*/, '')
@@ -16128,6 +16135,14 @@ async function republishAnnouncement(id) {
                 .replace(/^[｜|\s]+/, '').trim();
             // 分局、偵查隊等使用帳號原有的單位名稱；不自行把「偵查隊」改名為分局。
             return division ? `新北市政府警察局${division}` : '';
+        }
+
+        // V2.2：警察單位預填：國道泰山分隊獨立機關名稱保持完整，舊單位維持原表單預設。
+        function ntpcPoliceDefaultDocumentUnit(previousDefault) {
+            const division=String(currentUser?.policeDivision||'').trim();
+            if(division !== '國道公路警察局第一公路警察大隊 泰山分隊') return previousDefault;
+            if(typeof academyPoliceMode === 'function' && academyPoliceMode()) return previousDefault;
+            return division;
         }
 
         function openPunishModal() {
@@ -16360,7 +16375,7 @@ async function republishAnnouncement(id) {
             }
             const record=existing?.interviewRecord||{};
             NTPC_INTERVIEW_FIELDS.forEach(key=>{const el=document.getElementById('pi-'+key);if(el)el.value='';});
-            document.getElementById('pi-unit').value=record.unit||'新北市 RP｜警察局調查筆錄';
+            document.getElementById('pi-unit').value=record.unit||ntpcPoliceDefaultDocumentUnit('新北市 RP｜警察局調查筆錄');
             document.getElementById('pi-session').value=record.session||1;
             document.getElementById('pi-start').value=record.start||ntpcInterviewTimeLocal(Date.now());
             document.getElementById('pi-end').value=record.end||ntpcInterviewTimeLocal(Date.now());
@@ -16473,7 +16488,7 @@ async function republishAnnouncement(id) {
             const rec=existing?.trafficRecord||{};
             NTPC_TRAFFIC_FIELDS.forEach(key=>{const el=document.getElementById('pt-'+key);if(el)el.value='';});
             const now=ntpcInterviewTimeLocal(Date.now());
-            document.getElementById('pt-unit').value=rec.unit||'新北市 RP｜警察局交通分隊';
+            document.getElementById('pt-unit').value=rec.unit||ntpcPoliceDefaultDocumentUnit('新北市 RP｜警察局交通分隊');
             document.getElementById('pt-date').value=rec.date||now.slice(0,10);
             document.getElementById('pt-time').value=rec.time||now.slice(11,16);
             document.getElementById('pt-officer').value=rec.officer||(currentUser.name||currentUser.account);
@@ -24666,7 +24681,7 @@ async function ntpcFeedbackNotifyManagement(report) {
     NTPC_TRAFFIC_FIELDS_EXT.forEach(key=>{ const el=document.getElementById('pt-'+key); if(el) el.value=''; });
     [1,2,3].forEach(n=>{ const el=document.getElementById(`pt-link-${n}`); if(el) el.value=''; });
     const now=(typeof ntpcInterviewTimeLocal==='function'?ntpcInterviewTimeLocal(Date.now()):new Date().toISOString().slice(0,16));
-    document.getElementById('pt-unit').value=rec.unit||'新北市 RP｜警察局交通分隊';
+    document.getElementById('pt-unit').value=rec.unit||ntpcPoliceDefaultDocumentUnit('新北市 RP｜警察局交通分隊');
     document.getElementById('pt-date').value=rec.date||now.slice(0,10);
     document.getElementById('pt-time').value=rec.time||now.slice(11,16);
     document.getElementById('pt-officer').value=rec.officer||((currentUser?.name)||currentUser?.account||'專生考生'); ntpcV119SetAccount('pt-register-account',existing);
@@ -24752,7 +24767,7 @@ async function ntpcFeedbackNotifyManagement(report) {
     }
     const record=existing?.interviewRecord||{};
     NTPC_INTERVIEW_FIELDS_EXT.forEach(key=>{ const el=document.getElementById('pi-'+key); if(el) el.value=''; });
-    document.getElementById('pi-unit').value=record.unit||'新北市 RP｜被害人／證人／嫌疑人詢問筆錄';
+    document.getElementById('pi-unit').value=record.unit||ntpcPoliceDefaultDocumentUnit('新北市 RP｜被害人／證人／嫌疑人詢問筆錄');
     document.getElementById('pi-session').value=record.session||1;
     document.getElementById('pi-start').value=record.start||(typeof ntpcInterviewTimeLocal==='function'?ntpcInterviewTimeLocal(Date.now()):new Date().toISOString().slice(0,16));
     document.getElementById('pi-end').value=record.end||(typeof ntpcInterviewTimeLocal==='function'?ntpcInterviewTimeLocal(Date.now()):new Date().toISOString().slice(0,16));
@@ -24874,7 +24889,7 @@ async function ntpcFeedbackNotifyManagement(report) {
     const rec=existing?.forensicRecord||{}; const now=(typeof ntpcInterviewTimeLocal==='function'?ntpcInterviewTimeLocal(Date.now()):new Date().toISOString().slice(0,16));
     ['unit','date','time','location','subject','scene-summary','process','fingerprint','dna','note'].forEach(key=>{ const id='pf-'+key; const el=document.getElementById(id); if(el) el.value='';});
     [1,2,3].forEach(n=>{ const el=document.getElementById(`pf-link-${n}`); if(el) el.value=''; });
-    document.getElementById('pf-unit').value=rec.unit||'新北市 RP｜警察局刑事鑑識紀錄'; ntpcV119SetAccount('pf-register-account',existing);
+    document.getElementById('pf-unit').value=rec.unit||ntpcPoliceDefaultDocumentUnit('新北市 RP｜警察局刑事鑑識紀錄'); ntpcV119SetAccount('pf-register-account',existing);
     document.getElementById('pf-date').value=rec.date||now.slice(0,10); document.getElementById('pf-time').value=rec.time||now.slice(11,16); document.getElementById('pf-location').value=rec.location||''; document.getElementById('pf-subject').value=rec.subject||''; document.getElementById('pf-officer').value=rec.officer||(academyMode?'專生考生':(currentUser.name||currentUser.account)); document.getElementById('pf-scene-summary').value=rec.sceneSummary||''; document.getElementById('pf-process').value=rec.process||''; document.getElementById('pf-fingerprint').value=rec.fingerprint||''; document.getElementById('pf-dna').value=rec.dna||''; document.getElementById('pf-note').value=rec.note||'';
     safeUrlList(rec.attachments||rec.videoLinks||[]).forEach((v,i)=>{ const el=document.getElementById(`pf-link-${i+1}`); if(el) el.value=v; });
     const list=document.getElementById('pf-evidence-list'); list.replaceChildren();
