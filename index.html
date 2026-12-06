@@ -13088,13 +13088,13 @@ async function republishAnnouncement(id) {
         // 嘉蕭醫院：每一種類型獨立集合，線上掛號不混入現場掛號清單。
         const JX_HOSPITAL_COLLECTIONS={visit:'jiaxiaoHospitalVisits',registration:'jiaxiaoHospitalRegistrations',online:'jiaxiaoHospitalOnlineRegistrations',admission:'jiaxiaoHospitalAdmissions',receipt:'jiaxiaoHospitalReceipts'};
         const JX_HOSPITAL_NAMES={visit:'病患就診',registration:'掛號登記',online:'線上掛號',admission:'住院登記',receipt:'醫院收據'};
-        // V93：病房採 RP 每五分鐘一個價目單位；病房表列金額已是給付與自費拆分，不再套 90%。
+        // 住院病房採 RP 每五分鐘一個價目單位，依價目表固定分類計價。
         const JX_ROOM_RATES=Object.freeze({
             '單人病房':{insurance:5000,selfpay:2500},
             '急診病房':{insurance:8000,selfpay:3000},
             'ICU':{insurance:11000,selfpay:3500}
         });
-        // 服務項目價目表（左側健保給付、右側部分負擔／自費）；有保險時直接使用表列數值。
+        // 服務項目價目表：依表列的健保申報金額及個人自付金額分類，不由保險狀態換算。
         const JX_HOSPITAL_PRICE_ITEMS=Object.freeze([
             ['一般掛號費',200,150,'掛號及診察'],['急診掛號費',500,400,'掛號及診察'],['一般診察費',400,100,'掛號及診察'],
             ['注射／給予藥劑',250,100,'醫療處置'],['傷口消毒處理',300,50,'醫療處置'],['點滴治療',450,100,'醫療處置'],['傷口縫合',1200,200,'醫療處置'],['石膏固定',2500,300,'醫療處置'],
@@ -13105,7 +13105,6 @@ async function republishAnnouncement(id) {
         const jxCurrency=n=>'NT$'+Number(n||0).toLocaleString('zh-TW');
         function jxMonthKey(timestamp){const date=new Date(timestamp),parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'}).formatToParts(date);return parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value;}
         function jxLocalDateTime(date){const d=new Date(date),parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d);const v=k=>parts.find(x=>x.type===k).value;return v('year')+'-'+v('month')+'-'+v('day')+'T'+v('hour')+':'+v('minute');}
-        function jxHospitalInsured(details){return details.insuranceEligible==='yes';}
         function jxHospitalEntry(name,insurance,selfpay,quantity=1,category='醫院費用'){
             const a=Math.round(Number(insurance)||0),b=Math.round(Number(selfpay)||0),n=Number(quantity);
             if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||!Number.isSafeInteger(n)||n<0||n>100000||a<0||b<0||a*n+b*n>Number.MAX_SAFE_INTEGER)throw Error('計費數字不正確或超過上限');
@@ -13132,79 +13131,40 @@ async function republishAnnouncement(id) {
             if(endMs!==null&&endMs>Date.now()+60000)throw Error('出院時間不能晚於現在');
             const count=endMs===null?0:Math.ceil((endMs-startMs)/300000);
             if(count>100000)throw Error('住院計費期間過長，請確認日期');
-            const covered=jxHospitalInsured(data);
-            const item=jxHospitalEntry('住院病房－'+data.roomType,covered?rate.insurance:0,covered?rate.selfpay:rate.insurance+rate.selfpay,count,'住院病房（每五分鐘）');
-            return {...jxHospitalSummary(count?[item]:[]),units:count,settled:ended,revenueAt:ended?endMs:null,insuranceConfirmed:covered};
-        }
-        // 收據「健保申報項目」獨立保留分類原額；它不等於實際健保給付，也不另外加進營業額。
-        const JX_RECEIPT_DECLARED_FIELDS=Object.freeze(['consultation','drug','pharmacy','injection','lab','exam','surgery','materials','bed','nursing']);
-        const JX_RECEIPT_DECLARED_NAMES=new Set(JX_RECEIPT_DECLARED_FIELDS.map(key=>JX_MONEY_LABELS[key]));
-        function jxHospitalDeclaredInsurance(data){
-            return JX_RECEIPT_DECLARED_FIELDS.reduce((sum,key)=>sum+(Number(data[key])||0),0);
-        }
-        // 新台帳有 categoryInsuranceAmount；舊收據保留原始明細者可用項目名稱推回申報原額。
-        // 僅對醫院收據的健保申報項目適用，避免把住院費或其他自費項目誤算進來。
-        function jxHospitalInsuranceItemTotal(item,isReceipt=true){
-            if(!isReceipt)return 0;
-            const saved=Number(item?.categoryInsuranceAmount);
-            if(Number.isFinite(saved)&&saved>=0)return saved;
-            if(!JX_RECEIPT_DECLARED_NAMES.has(String(item?.name||'')))return 0;
-            return Number(item?.total??(Number(item?.insurance||0)+Number(item?.selfpay||0)))||0;
-        }
-        function jxHospitalLedgerInsuranceItemsTotal(row){
-            if(row.category!=='receipt')return 0;
-            const items=Array.isArray(row.items)?row.items:[];
-            if(items.length)return items.reduce((sum,item)=>sum+jxHospitalInsuranceItemTotal(item,true),0);
-            return Math.max(0,Number(row.insuranceDeclarationTotal||0));
-        }
-        // 明細顯示「健保分類原額」和「實際健保給付」兩種不同數字。
-        function jxHospitalItemAmountsMarkup(item,isReceipt=true){
-            const classified=jxHospitalInsuranceItemTotal(item,isReceipt);
-            const paid='健保實際給付 '+jxCurrency(item.insurance)+'／自費 '+jxCurrency(item.selfpay);
-            if(classified<=0)return '健保 '+jxCurrency(item.insurance)+'／自費 '+jxCurrency(item.selfpay);
-            return '<span class="text-teal-200">健保申報項目 '+jxCurrency(classified)+'</span><span class="block text-[11px] text-slate-400">'+paid+'</span>';
+            const item=jxHospitalEntry('住院病房－'+data.roomType,rate.insurance,rate.selfpay,count,'住院病房（每五分鐘）');
+            return {...jxHospitalSummary(count?[item]:[]),units:count,settled:ended,revenueAt:ended?endMs:null};
         }
         function jxHospitalReceiptBilling(data){
-            // 健保申報項目不可在「尚未確認保險狀態」時默默歸入個人自費。
-            if(!['yes','no'].includes(data.insuranceEligible))throw Error('請先確認是否具有健康保險，再計算收據；健保申報項目不會在未確認時自動算成自費。');
-            const insured=jxHospitalInsured(data),entries=[];
+            const entries=[];
             for(const [key,label] of Object.entries(JX_MONEY_LABELS)){
                 const amount=Number(data[key]||0);
                 if(!Number.isSafeInteger(amount)||amount<0||amount>999999999)throw Error(label+'：金額必須為非負整數');
                 if(!amount)continue;
-                const medical=['consultation','drug','pharmacy','injection','lab','exam','surgery','materials','nursing'].includes(key);
-                // 自行輸入的醫療總費採 90%/10%；其他自費與手填病床費不二次折扣。
-                const insurer=medical&&insured?Math.round(amount*0.9):0;
-                const declared=JX_RECEIPT_DECLARED_FIELDS.includes(key);
-                const item=jxHospitalEntry(label,insurer,amount-insurer,1,declared?'健保申報項目':'自費／部分負擔');
-                if(declared)item.categoryInsuranceAmount=amount;
-                entries.push(item);
+                // 直接依表單章節歸類：健保申報項目保持原始輸入金額，不自動分攤。
+                const insuranceItem=['consultation','drug','pharmacy','injection','lab','exam','surgery','materials','bed','nursing'].includes(key);
+                entries.push(jxHospitalEntry(label,insuranceItem?amount:0,insuranceItem?0:amount,1,insuranceItem?'健保申報項目':'自付費用項目'));
             }
             (data.priceQuantities||[]).forEach((quantity,i)=>{
                 const count=Number(quantity||0);if(!count)return;
                 const [name,ins,pay,category]=JX_HOSPITAL_PRICE_ITEMS[i];
-                entries.push(jxHospitalEntry(name,insured?ins:0,insured?pay:ins+pay,count,category));
+                entries.push(jxHospitalEntry(name,ins,pay,count,category));
             });
-            // 無健保：明細仍保留健保申報分類，但實際健保給付為零，全部費用只計入自費營收。
-            return {...jxHospitalSummary(entries),insuranceEligible:data.insuranceEligible,insuranceDeclarationTotal:jxHospitalDeclaredInsurance(data)};
+            return jxHospitalSummary(entries);
         }
         function jxHospitalLedgerEntry(obj,billing,kind){
-            return {sourceCollection:JX_HOSPITAL_COLLECTIONS[kind==='online'?'online':kind],sourceId:obj.id,category:kind,patientName:obj.details?.name||'',authorName:obj.authorName||'',monthKey:jxMonthKey(billing.revenueAt||obj.createdAt),revenueAt:billing.revenueAt||obj.createdAt,createdAt:Date.now(),insurance:billing.insurance,selfpay:billing.selfpay,total:billing.total,items:billing.items,...(kind==='receipt'?{insuranceEligible:billing.insuranceEligible,insuranceDeclarationTotal:billing.insuranceDeclarationTotal}:{})};
+            return {sourceCollection:JX_HOSPITAL_COLLECTIONS[kind==='online'?'online':kind],sourceId:obj.id,category:kind,patientName:obj.details?.name||'',authorName:obj.authorName||'',monthKey:jxMonthKey(billing.revenueAt||obj.createdAt),revenueAt:billing.revenueAt||obj.createdAt,createdAt:Date.now(),insurance:billing.insurance,selfpay:billing.selfpay,total:billing.total,items:billing.items};
         }
         function jxHospitalTariffMarkup(){
             const grouped=[...new Set(JX_HOSPITAL_PRICE_ITEMS.map(x=>x[3]))];
-            return '<section class="rounded-2xl border border-amber-500/35 bg-amber-950/10 p-4 sm:p-5 space-y-4"><h4 class="text-amber-200 font-bold">收費價目表（填次數自動計入收據）</h4><p class="text-xs text-slate-400">表列價格分別為「健保給付／個人自費」，已拆分的項目不再套用 90%。如果沒有健保，兩欄合併為個人應繳。</p>'+grouped.map(category=>'<div class="space-y-2"><h5 class="text-teal-300 font-semibold">'+jxHospitalEsc(category)+'</h5>'+JX_HOSPITAL_PRICE_ITEMS.map((x,i)=>({x,i})).filter(o=>o.x[3]===category).map(({x,i})=>'<label class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl bg-slate-900/75 border border-slate-700/50 px-3 py-2"><span class="min-w-0 flex-1 text-sm">'+jxHospitalEsc(x[0])+' <span class="text-xs text-slate-400">健保 '+jxCurrency(x[1])+'／自費 '+jxCurrency(x[2])+'</span></span><input data-jx-price-index="'+i+'" type="number" min="0" max="100" step="1" value="0" class="w-20 rounded-lg border border-slate-600 bg-slate-950 px-2 py-2 text-white text-center" aria-label="'+jxHospitalEsc(x[0])+' 次數"></label>').join('')+'</div>').join('')+'</section>';
+            return '<section class="rounded-2xl border border-amber-500/35 bg-amber-950/10 p-4 sm:p-5 space-y-4"><h4 class="text-amber-200 font-bold">收費價目表（填次數自動計入收據）</h4>'+grouped.map(category=>'<div class="space-y-2"><h5 class="text-teal-300 font-semibold">'+jxHospitalEsc(category)+'</h5>'+JX_HOSPITAL_PRICE_ITEMS.map((x,i)=>({x,i})).filter(o=>o.x[3]===category).map(({x,i})=>'<label class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl bg-slate-900/75 border border-slate-700/50 px-3 py-2"><span class="min-w-0 flex-1 text-sm">'+jxHospitalEsc(x[0])+' <span class="text-xs text-slate-400">健保 '+jxCurrency(x[1])+'／自費 '+jxCurrency(x[2])+'</span></span><input data-jx-price-index="'+i+'" type="number" min="0" max="100" step="1" value="0" class="w-20 rounded-lg border border-slate-600 bg-slate-950 px-2 py-2 text-white text-center" aria-label="'+jxHospitalEsc(x[0])+' 次數"></label>').join('')+'</div>').join('')+'</section>';
         }
         function jxHospitalPriceQuantities(form){return JX_HOSPITAL_PRICE_ITEMS.map((_,i)=>{
             const el=form.querySelector('[data-jx-price-index="'+i+'"]'),n=Number(el?.value||0);
             if(!Number.isSafeInteger(n)||n<0||n>100)throw Error('收費價目表項目次數須為 0～100 的整數');return n;
         });}
-        function jxHospitalInsuranceMarkup(requireConfirmation=false){return '<div class="rounded-xl border border-sky-500/25 bg-slate-950/65 p-3 space-y-3"><label class="block text-xs font-semibold text-teal-200">健康保險狀態（輸入身分證末五碼查詢）<input name="healthInsuranceStatus" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-200" readonly placeholder="尚未查詢"></label><label class="block text-xs text-slate-200">是否確認具有健康保險（用於計價）<select name="insuranceEligible" '+(requireConfirmation?'required ':'')+'class="block mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white">'+(requireConfirmation?'<option value="">請先選擇健保狀態（未確認不計算）</option>':'')+'<option value="no">'+(requireConfirmation?'已確認無健保（全部自費）':'無保險或尚未核實（不享健保給付）')+'</option><option value="yes">已確認持有健康保險</option></select></label><p class="text-xs text-slate-400">'+(requireConfirmation?'收據中的「健保申報項目」在確認有健保時按原規則以 90% 健保、10% 自費分攤；未選擇保險狀態不會計價。選擇無健保才會全數列為自費。':'系統會嘗試由市民紀錄帶入。無法查詢時請依核對結果選擇；無健保者由個人支付全額。')+'</p></div>';}
+        function jxHospitalInsuranceMarkup(){return '<div class="rounded-xl border border-sky-500/25 bg-slate-950/65 p-3 space-y-3"><label class="block text-xs font-semibold text-teal-200">健康保險狀態（輸入身分證末五碼查詢）<input name="healthInsuranceStatus" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-200" readonly placeholder="尚未查詢"></label><label class="block text-xs text-slate-200">健康保險確認狀態<select name="insuranceEligible" class="block mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white"><option value="no">未持有或尚未核實</option><option value="yes">已確認持有健康保險</option></select></label></div>';}
         function jxHospitalBillingCard(title,summary,extra=''){
-            const showDeclared=summary.insuranceEligible==='no';
-            const shownInsurance=showDeclared?Number(summary.insuranceDeclarationTotal||0):summary.insurance;
-            const declaredNote=showDeclared?'<div class="text-[11px] text-slate-400 mt-1 leading-relaxed">健保申報項目原額；本單實際健保給付 '+jxCurrency(summary.insurance)+'，營收全額列為自費，不重複加計。</div>':'';
-            return '<section class="rounded-2xl border border-teal-500/35 bg-teal-950/15 p-4 sm:p-5 space-y-2"><h4 class="font-bold text-teal-200">'+jxHospitalEsc(title)+'</h4>'+extra+'<div class="text-sm text-slate-300">'+summary.items.map(e=>'<div class="flex justify-between gap-3 border-b border-slate-700/50 py-1"><span>'+jxHospitalEsc(e.name)+' ×'+e.quantity+'</span><span class="text-right">'+jxHospitalItemAmountsMarkup(e,true)+'</span></div>').join('')+'</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-sm"><div class="rounded-xl bg-slate-900 p-3">健保給付<br><b class="text-sky-300">'+jxCurrency(shownInsurance)+'</b>'+declaredNote+'</div><div class="rounded-xl bg-slate-900 p-3">個人自費<br><b class="text-amber-300">'+jxCurrency(summary.selfpay)+'</b></div><div class="rounded-xl bg-slate-900 p-3">合計營業額<br><b class="text-teal-300">'+jxCurrency(summary.total)+'</b></div></div></section>';
+            return '<section class="rounded-2xl border border-teal-500/35 bg-teal-950/15 p-4 sm:p-5 space-y-2"><h4 class="font-bold text-teal-200">'+jxHospitalEsc(title)+'</h4>'+extra+'<div class="text-sm text-slate-300">'+summary.items.map(e=>'<div class="flex justify-between gap-3 border-b border-slate-700/50 py-1"><span>'+jxHospitalEsc(e.name)+' ×'+e.quantity+'</span><span class="text-right">健保 '+jxCurrency(e.insurance)+'／自費 '+jxCurrency(e.selfpay)+'</span></div>').join('')+'</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-sm"><div class="rounded-xl bg-slate-900 p-3">健保給付<br><b class="text-sky-300">'+jxCurrency(summary.insurance)+'</b></div><div class="rounded-xl bg-slate-900 p-3">個人自費<br><b class="text-amber-300">'+jxCurrency(summary.selfpay)+'</b></div><div class="rounded-xl bg-slate-900 p-3">合計營業額<br><b class="text-teal-300">'+jxCurrency(summary.total)+'</b></div></div></section>';
         }
         const JX_HOSPITAL_SECTIONS={
             visit:[['病患資料',[['name','姓名','text',1],['identity','身分證字號','text',1],['gender','性別','gender'],['age','年齡','number'],['birthday','出生日期','date'],['visitAt','掛號時間','datetime-local'],['visitType','就診類型','options:初診|回診|急診'],['department','就診科別','text',1],['complaint','主訴 / 症狀','textarea',1]]],['處置人員姓名',[['triageNurse','分診護理師'],['physician','主治醫師'],['cashier','經辦櫃台']]]],
@@ -13281,7 +13241,7 @@ async function republishAnnouncement(id) {
                     name.value=String(citizen.name);name.dataset.jxAutoFilled='1';
                 }
                 if(status){status.value=citizen?(citizen.healthInsurance===true?'已持有健康保險':'未持有健康保險'):'查無可核對的市民資料';status.placeholder='';}
-                const choice=root.querySelector('[name="insuranceEligible"]');if(choice&&citizen&&choice.dataset.jxManualChoice!=='1')choice.value=citizen.healthInsurance===true?'yes':'no';
+                const choice=root.querySelector('[name="insuranceEligible"]');if(choice&&citizen)choice.value=citizen.healthInsurance===true?'yes':'no';
                 if(root.id==='jx-hospital-form')jxHospitalUpdateBilling();
             }catch(error){
                 console.warn('嘉蕭末五碼按需查詢失敗：',error);
@@ -13327,17 +13287,15 @@ async function republishAnnouncement(id) {
             }).join('');
             const extra=type==='receipt'?jxHospitalTariffMarkup():'';
             const billing=type==='admission'||type==='receipt'||type==='registration'?'<section id="jx-hospital-billing-preview" class="space-y-3" aria-live="polite"></section>':'';
-            document.getElementById('jx-hospital-form-fields').innerHTML=(['visit','registration','admission','receipt'].includes(type)?jxHospitalInsuranceMarkup(type==='receipt'):'')+sections+extra+billing;
-            const insuranceChoice=f.elements.insuranceEligible;
-            if(insuranceChoice)insuranceChoice.addEventListener('change',()=>{insuranceChoice.dataset.jxManualChoice='1';});
+            document.getElementById('jx-hospital-form-fields').innerHTML=(['visit','registration','admission','receipt'].includes(type)?jxHospitalInsuranceMarkup():'')+sections+extra+billing;
             if(type==='admission'){
                 const hint=document.createElement('p');hint.className='text-xs text-slate-400 mt-3';
-                hint.textContent='RP 計費：每滿或未滿 5 分鐘計一個單位。未出院只顯示試算；出院並結算後才入月營收。表列病房價格已拆健保與自費，絕不重複折抵 90%。';
+                hint.textContent='RP 計費：每滿或未滿 5 分鐘計一個單位。未出院只顯示試算；出院並結算後才入月營收。';
                 f.elements.roomType?.closest('label')?.append(hint);
             }
             if(type==='receipt'){
                 const hint=document.createElement('p');hint.className='text-xs text-slate-400';
-                hint.textContent='手填醫療總費用：有健保時按 90% 健保／10% 自費。上方價目表已拆分，不再重複折扣。病床費如已在住院單計費請填 0，避免重複入帳。';
+                hint.textContent='病床費如已在住院單計費請填 0，避免重複入帳。';
                 f.elements.bed?.closest('label')?.append(hint);
             }
             if(type==='registration'){
@@ -13416,7 +13374,7 @@ async function republishAnnouncement(id) {
                 }else details[key]=String(raw).trim();
             }
             details.healthInsuranceStatus=String(form.elements.healthInsuranceStatus?.value||'').trim();
-            details.insuranceEligible=String(form.elements.insuranceEligible?.value||(type==='receipt'?'':'no'));
+            details.insuranceEligible=String(form.elements.insuranceEligible?.value||'no');
             if(type==='receipt')details.priceQuantities=jxHospitalPriceQuantities(form);
             return details;
         }
@@ -13432,7 +13390,7 @@ async function republishAnnouncement(id) {
                     preview.innerHTML=jxHospitalBillingCard('掛號費用（'+(data.feeCollected?'已收費':'尚未確認收費')+'）',billing,'<p class="text-xs text-amber-200">未勾選已收費，不計入月營收；同一掛號如已收款，收據請勿重複計入。</p>');
                 }else if(jxHospitalActiveType==='receipt'){
                     const billing=jxHospitalReceiptBilling(data);
-                    preview.innerHTML=jxHospitalBillingCard('嘉蕭醫學大學 附設嘉蕭醫院｜收據費用統計',billing,'<p class="text-xs '+(data.insuranceEligible==='no'?'text-amber-200':'text-slate-400')+'">'+(data.insuranceEligible==='no'?'目前選擇「無健保」：全部費用歸入個人自費及營業額；下方健保給付僅顯示申報項目合計，不另計入營業額。':'已確認有健保：手填醫療費按 90% 健保／10% 自費分攤；表列項目按各自的健保及自費金額計算。')+'</p>');
+                    preview.innerHTML=jxHospitalBillingCard('嘉蕭醫學大學 附設嘉蕭醫院｜收據費用統計',billing);
                 }else if(jxHospitalActiveType==='admission'){
                     if(!data.roomType||!data.admissionDate||!data.admissionTime){preview.innerHTML='<p class="text-sm text-slate-400">填妥入院日期、時間及病房類型後顯示即時計費。</p>';return;}
                     const billing=jxHospitalWardBilling(data,true);
@@ -13455,7 +13413,7 @@ async function republishAnnouncement(id) {
                     details.billingStatus=billing.settled?'settled':'ongoing';
                 }else if(type==='receipt'){
                     billing=jxHospitalReceiptBilling(details);
-                    Object.assign(details,{insurance:billing.insurance,selfpay:billing.selfpay,total:billing.total,healthcare:billing.insurance,copay:0,insuranceDeclarationTotal:billing.insuranceDeclarationTotal,billingItems:billing.items,hospitalName:'嘉蕭醫學大學 附設嘉蕭醫院'});
+                    Object.assign(details,{insurance:billing.insurance,selfpay:billing.selfpay,total:billing.total,healthcare:billing.insurance,copay:0,billingItems:billing.items,hospitalName:'嘉蕭醫學大學 附設嘉蕭醫院'});
                 }else if(type==='registration'){
                     if(!['現場掛號','線上掛號'].includes(details.method))throw Error('請先選擇掛號方式');
                     if(details.feeCollected)billing=jxHospitalSummary([jxHospitalEntry('掛號費',0,details.registrationFee,1,'已收取掛號費')]);
@@ -13530,17 +13488,15 @@ async function republishAnnouncement(id) {
                 hasMore=rows.length>=5000;
                 rows.sort((a,b)=>(b.revenueAt||0)-(a.revenueAt||0));
                 const insurance=rows.reduce((a,r)=>a+Number(r.insurance||0),0),selfpay=rows.reduce((a,r)=>a+Number(r.selfpay||0),0),total=insurance+selfpay;
-                // 應申報金額只包含實際需要健保給付的部分；健保項目總額含有健保與全自費收據的分類原額。
-                const declaredTotal=rows.reduce((sum,row)=>sum+jxHospitalLedgerInsuranceItemsTotal(row),0);
-                const groups=new Map();for(const r of rows)for(const item of r.items||[]){const curr=groups.get(item.name)||{quantity:0,insurance:0,selfpay:0,categoryInsuranceAmount:0};curr.quantity+=Number(item.quantity||0);curr.insurance+=Number(item.insurance||0);curr.selfpay+=Number(item.selfpay||0);curr.categoryInsuranceAmount+=jxHospitalInsuranceItemTotal(item,r.category==='receipt');groups.set(item.name,curr);}
-                summary.innerHTML='<div class="grid grid-cols-1 sm:grid-cols-3 gap-3"><div class="rounded-xl border border-slate-700 bg-slate-900 p-4"><div class="text-xs text-slate-400">本月帳列營業額</div><strong class="text-xl text-white">'+jxCurrency(total)+'</strong></div><div class="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-2"><div><div class="text-xs text-slate-400">應申報金額（有健保，需健保給付）</div><strong class="text-xl text-sky-300">'+jxCurrency(insurance)+'</strong></div><div class="border-t border-slate-700/70 pt-2"><div class="text-xs text-slate-400">健保項目總額（所有健保申報項目）</div><strong class="text-xl text-teal-300">'+jxCurrency(declaredTotal)+'</strong></div><p class="text-[11px] text-slate-400">健保項目總額僅供分類統計，不重複計入營業額。</p></div><div class="rounded-xl border border-slate-700 bg-slate-900 p-4"><div class="text-xs text-slate-400">個人自費總額</div><strong class="text-xl text-white">'+jxCurrency(selfpay)+'</strong></div></div><p class="text-xs mt-3 text-slate-400">'+jxHospitalEsc(key)+' 共 '+rows.length+' 筆已計費單據（按月結算；不代表實收）'+(hasMore?'；已達 5,000 筆查詢上限，統計可能不完整':'')+'</p>';
+                const groups=new Map();for(const r of rows)for(const item of r.items||[]){const curr=groups.get(item.name)||{quantity:0,insurance:0,selfpay:0};curr.quantity+=Number(item.quantity||0);curr.insurance+=Number(item.insurance||0);curr.selfpay+=Number(item.selfpay||0);groups.set(item.name,curr);}
+                summary.innerHTML='<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">'+[['本月帳列營業額',total],['健保給付總額',insurance],['個人自費總額',selfpay]].map(([label,val])=>'<div class="rounded-xl border border-slate-700 bg-slate-900 p-4"><div class="text-xs text-slate-400">'+label+'</div><strong class="text-xl text-white">'+jxCurrency(val)+'</strong></div>').join('')+'</div><p class="text-xs mt-3 text-slate-400">'+jxHospitalEsc(key)+' 共 '+rows.length+' 筆已計費單據（按月結算；不代表實收）'+(hasMore?'；已達 5,000 筆查詢上限，統計可能不完整':'')+'</p>';
                 if(!rows.length){host.textContent='這個月份沒有新制計費紀錄。舊版未建立月營收台帳的單據不會被推測計入。';return;}
                 const aggregate=document.createElement('section');aggregate.className='rounded-2xl border border-amber-500/25 bg-slate-900/70 p-4 space-y-2';
-                aggregate.innerHTML='<h4 class="text-amber-200 font-bold">本月全部收費項目彙總</h4>'+[...groups].map(([name,d])=>'<div class="flex flex-wrap justify-between gap-2 text-sm border-b border-slate-700/50 py-2"><span>'+jxHospitalEsc(name)+' ×'+d.quantity+'</span><span class="text-right">'+jxHospitalItemAmountsMarkup(d,true)+'</span></div>').join('');host.append(aggregate);
+                aggregate.innerHTML='<h4 class="text-amber-200 font-bold">本月全部收費項目彙總</h4>'+[...groups].map(([name,d])=>'<div class="flex flex-wrap justify-between gap-2 text-sm border-b border-slate-700/50 py-2"><span>'+jxHospitalEsc(name)+' ×'+d.quantity+'</span><span>健保 '+jxCurrency(d.insurance)+'／自費 '+jxCurrency(d.selfpay)+'</span></div>').join('');host.append(aggregate);
                 for(const r of rows){
                     const card=document.createElement('article');card.className='rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-2';
                     const source=JX_HOSPITAL_NAMES[r.category]||'線上掛號';
-                    card.innerHTML='<h4 class="font-bold text-teal-200">'+jxHospitalEsc(source)+'｜'+jxHospitalEsc(r.patientName||'未填姓名')+'</h4><p class="text-xs text-slate-400">'+new Date(r.revenueAt||r.createdAt).toLocaleString('zh-TW')+'｜'+jxHospitalEsc(r.authorName||'--')+'｜單據 '+jxHospitalEsc(r.sourceId||r.id)+'</p>'+(r.items||[]).map(item=>'<div class="flex justify-between gap-2 text-xs sm:text-sm border-b border-slate-700/40 py-1"><span>'+jxHospitalEsc(item.name)+' ×'+Number(item.quantity||1)+'</span><span class="text-right">'+jxHospitalItemAmountsMarkup(item,r.category==='receipt')+'</span></div>').join('')+'<div class="text-sm text-right text-teal-200 font-semibold">健保 '+jxCurrency(r.insurance)+'　自費 '+jxCurrency(r.selfpay)+'　合計 '+jxCurrency(r.total)+'</div>';
+                    card.innerHTML='<h4 class="font-bold text-teal-200">'+jxHospitalEsc(source)+'｜'+jxHospitalEsc(r.patientName||'未填姓名')+'</h4><p class="text-xs text-slate-400">'+new Date(r.revenueAt||r.createdAt).toLocaleString('zh-TW')+'｜'+jxHospitalEsc(r.authorName||'--')+'｜單據 '+jxHospitalEsc(r.sourceId||r.id)+'</p>'+(r.items||[]).map(item=>'<div class="flex justify-between gap-2 text-xs sm:text-sm border-b border-slate-700/40 py-1"><span>'+jxHospitalEsc(item.name)+' ×'+Number(item.quantity||1)+'</span><span>健保 '+jxCurrency(item.insurance)+'／自費 '+jxCurrency(item.selfpay)+'</span></div>').join('')+'<div class="text-sm text-right text-teal-200 font-semibold">健保 '+jxCurrency(r.insurance)+'　自費 '+jxCurrency(r.selfpay)+'　合計 '+jxCurrency(r.total)+'</div>';
                     host.append(card);
                 }
                 jxHospitalFilterMonthly();
@@ -13836,13 +13792,7 @@ async function republishAnnouncement(id) {
                 const entries=Array.isArray(data.billingItems)?data.billingItems:[];
                 const saved=!!entries.length||data.billingStatus==='settled'||data.billingStatus==='ongoing';
                 const wrapper=document.createElement('div');
-                const receiptSummary={insurance,selfpay,total,items:entries};
-                if(type==='receipt'&&saved){
-                    receiptSummary.insuranceEligible=data.insuranceEligible;
-                    // 舊收據若仍有原始申報欄位，可直接顯示合計；不修改舊台帳的實際收支。
-                    receiptSummary.insuranceDeclarationTotal=Number.isFinite(Number(data.insuranceDeclarationTotal))?Number(data.insuranceDeclarationTotal):jxHospitalDeclaredInsurance(data);
-                }
-                wrapper.innerHTML=jxHospitalBillingCard(type==='admission'?'住院計費明細':'醫院收據完整計費明細',receiptSummary,!saved?'<p class="text-xs text-amber-200">舊版紀錄未經新制計費，不推測費用；請勿以 0 元當作已結算。</p>':(type==='admission'&&data.billingStatus==='ongoing'?'<p class="text-xs text-amber-200">此住院案尚未出院結算，金額不列入營收。</p>':''));
+                wrapper.innerHTML=jxHospitalBillingCard(type==='admission'?'住院計費明細':'醫院收據完整計費明細',{insurance,selfpay,total,items:entries},!saved?'<p class="text-xs text-amber-200">舊版紀錄未經新制計費，不推測費用；請勿以 0 元當作已結算。</p>':(type==='admission'&&data.billingStatus==='ongoing'?'<p class="text-xs text-amber-200">此住院案尚未出院結算，金額不列入營收。</p>':''));
                 while(wrapper.firstChild)host.append(wrapper.firstChild);
             }
             document.getElementById('modal-jx-view')?.classList.remove('hidden');
