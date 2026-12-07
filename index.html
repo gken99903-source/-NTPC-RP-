@@ -6603,7 +6603,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
 
 
                 <div id="fire-sub-review" class="hidden space-y-5">
-                    <div class="flex flex-wrap items-center gap-2 rounded-xl border border-red-500/20 bg-slate-900/50 p-3"><label class="text-xs text-cyan-200">退件歷史日期（預設今日）<input type="date" id="ntpc-review-fire-date" onchange="ntpcReviewerDateChanged()" class="block mt-1 bg-slate-900 border border-slate-700 rounded-lg p-2 text-white"></label><span class="text-xs text-slate-400">未完成待審跨日期即時同步；退件歷史請選日期後手動查詢。</span><button type="button" id="load-fire-review-reports-btn" onclick="loadCaseReportsOnDemand('fire-review')" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:brightness-110"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>載入／重新整理消防／EMS 待審案件</button><span id="manual-load-fire-review-status" class="text-xs text-slate-400">高層消防／EMS 待審案件即時偵測中。</span></div>
+                    <div class="flex flex-wrap items-center gap-2 rounded-xl border border-red-500/20 bg-slate-900/50 p-3"><span class="text-xs text-slate-300">退件未補不限日期，按下按鈕即可查詢所有消防／EMS 未補件紀錄；待審案件維持跨日期即時偵測。</span><button type="button" id="load-fire-review-reports-btn" onclick="loadCaseReportsOnDemand('fire-review')" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:brightness-110"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>載入／重新整理消防／EMS 待審與退件</button><span id="manual-load-fire-review-status" class="text-xs text-slate-400">待審即時偵測中；退件未補請按載入以查詢所有日期。</span></div>
                     <div class="bg-slate-900 border border-red-500/20 rounded-2xl p-6 shadow-xl">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div><h3 class="text-lg font-bold text-white"><i class="fa-solid fa-stamp text-red-400 mr-2"></i>消防案件高層審核系統</h3><p class="text-xs text-slate-500 mt-1">僅消防高層、高階成員與管理中心可審核；案件核准前不會進入共享消防案件報告庫。</p></div>
@@ -6763,7 +6763,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
             </div>
             <div class="flex flex-wrap gap-2"><button id="ntpc-dev-audit-search" type="button" class="ntpc-dev-btn-primary"><i class="fa-solid fa-magnifying-glass mr-2"></i>查詢全部登入時間</button><button id="ntpc-dev-audit-more" type="button" class="ntpc-dev-btn-secondary hidden">顯示更多 200 筆</button></div>
             <p id="ntpc-dev-audit-status" role="status" class="text-xs text-cyan-200">尚未查詢。日期使用本機時區當日 00:00 至 23:59:59。</p>
-            <div class="overflow-x-auto rounded-xl border border-slate-700"><table class="min-w-[720px] w-full text-sm text-left"><thead class="bg-slate-950 text-slate-300"><tr><th class="p-3">帳號／RP 名稱</th><th class="p-3">登入日期時間</th><th class="p-3">裝置</th><th class="p-3">登入紀錄 ID</th></tr></thead><tbody id="ntpc-dev-audit-rows" class="divide-y divide-slate-800"></tbody></table></div>
+            <div class="overflow-x-auto rounded-xl border border-slate-700"><table class="min-w-[1120px] w-full text-sm text-left"><thead class="bg-slate-950 text-slate-300"><tr><th class="p-3">帳號／RP 名稱</th><th class="p-3">登入日期時間</th><th class="p-3">裝置</th><th class="p-3">螢幕解析度</th><th class="p-3">裝置識別</th><th class="p-3">登入紀錄 ID</th></tr></thead><tbody id="ntpc-dev-audit-rows" class="divide-y divide-slate-800"></tbody></table></div>
           </div>
           <div id="ntpc-dev-login-prune" class="ntpc-dev-panel rounded-2xl border border-rose-500/30 p-5 sm:p-6 space-y-4">
             <div><h3 class="text-lg font-bold text-rose-300"><i class="fa-solid fa-trash-can mr-2"></i>指定日期區間｜手動刪除登入稽核</h3>
@@ -9718,7 +9718,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
             const subset=state.rows.slice(state.shown,state.shown+200);
             for(const r of subset){
                 const tr=document.createElement('tr');tr.className='text-slate-200';
-                const cells=[String(r.account||'--')+'／'+String(r.name||'--'),Number.isFinite(Number(r.loginAt))?formatDateTime(Number(r.loginAt)):String(r.time||'未知'),String(r.device?.platform||'--')+'／'+String(r.device?.browser||'--'),String(r.docId||r.id||'--')];
+                const cells=[String(r.account||'--')+'／'+String(r.name||'--'),Number.isFinite(Number(r.loginAt))?formatDateTime(Number(r.loginAt)):String(r.time||'未知'),String(r.device?.platform||'--')+'／'+String(r.device?.browser||'--'),String(r.device?.screen||'--'),String(r.fingerprint||getDeviceFingerprint(r.device||{})),String(r.docId||r.id||'--')];
                 for(const value of cells){const td=document.createElement('td');td.className='p-3 align-top break-all';td.textContent=value;tr.appendChild(td);}fragment.appendChild(tr);
             }
             host.appendChild(fragment);state.shown+=subset.length;
@@ -11933,6 +11933,15 @@ async function republishAnnouncement(id) {
                         if(!continuing&&typeof ntpcCachedRowsPut==='function')void ntpcCachedRowsPut(browserKey,result.rows);
                         return result;
                     }
+                    // 消防／EMS「退件未補」採跨日期完整查詢；僅手動按鈕觸發，不改待審即時監聽或正式案件歷史查詢。
+                    if(kind==='fire-review' && canReviewFireReports() && (collection==='firePendingReports'||collection==='emsPendingReports')){
+                        const snap=await fm.getDocs(fm.query(
+                            fm.collection(db,collection),fm.where('reviewStatus','in',['pending','rejected'])
+                        ));
+                        const rows=snap.docs.map(d=>({docId:d.id,...d.data(),remarks:ensureReportRemarks(d.data())}))
+                            .filter(r=>r.reviewStatus==='pending'||(r.reviewStatus==='rejected'&&!ntpcWasRejectedReportRemoved(r)));
+                        return {collection,rows,size:rows.length};
+                    }
                     // 通緝申請未存 timestamp，必須另外查 wantedPendingRecords；僅高層可查全體，普通員警只查本人。
                     if(collection==='wantedPendingRecords'){
                         const filter=canReviewPoliceReports()
@@ -12013,12 +12022,11 @@ async function republishAnnouncement(id) {
             // 同步兩部門的待審日期；變更時僅重建待審監聽，保留其他頻道監聽。
             const d=document.activeElement?.value||ntpcTodayTaipei().date;
             for(const id of ['ntpc-review-police-date','ntpc-review-fire-date']){const el=document.getElementById(id);if(el)el.value=d;}
-            for(const name of ['policePendingReports','firePendingReports','emsPendingReports','wantedPendingRecords']){
-                // 日期篩選只影響歷史退件；跨日尚未完成的待審申請一律保留。
+            for(const name of ['policePendingReports','wantedPendingRecords']){
+                // 警務日期篩選只影響警務退件歷史；消防／EMS 已改為跨日期查詢，不清除其退件快取。
                 appData[name]=(appData[name]||[]).filter(r=>r.reviewStatus==='pending');
             }
             manualReadState.rejectedLoaded['police-review']=false;
-            manualReadState.rejectedLoaded['fire-review']=false;
             startUnitReviewerPendingListeners();
             renderPoliceReview();renderFireReview();updateReviewTabBadges();
         }
@@ -12052,7 +12060,7 @@ async function republishAnnouncement(id) {
                             const total=group.collections.reduce((n,c)=>n+(appData[c]||[]).filter(r=>r.reviewStatus==='pending').length,0);
                             const status=document.getElementById('manual-load-'+group.kind+'-status');
                             if(status){status.textContent=ready.size===group.collections.length
-                                ?`跨日待審即時同步中｜目前 ${total} 件（退件歷史請選日期後手動查詢）`
+                                ?`跨日待審即時同步中｜目前 ${total} 件（${group.kind==='fire-review'?'退件未補可按載入跨日期查詢':'退件歷史請選日期後手動查詢'}）`
                                 :'待審案件同步中...';}
                             if(group.kind==='police-review')renderPoliceReview();
                             else renderFireReview();
