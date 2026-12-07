@@ -9348,6 +9348,10 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                             <input type="checkbox" name="edit-user-units" value="jiaxiao" class="w-4 h-4 rounded border-slate-700 bg-slate-900 accent-teal-500">
                             <span>嘉蕭集團</span>
                         </label>
+                        <label class="flex items-center space-x-2 text-sm text-slate-200 cursor-pointer">
+                            <input type="checkbox" name="edit-user-units" value="prosecutor" class="w-4 h-4 rounded border-slate-700 bg-slate-900 accent-amber-500">
+                            <span>檢察官（跨分區唯讀）</span>
+                        </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                         <select id="edit-user-police-division" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"><option value="">警察所屬單位</option><option>偵查隊</option><option>霹靂小組</option><option>海巡署北部分署第八岸巡隊</option><option>交通分隊</option><option>新莊分局</option><option>國道公路警察局第一公路警察大隊 泰山分隊</option></select>
@@ -9509,6 +9513,10 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                         <label class="flex items-center space-x-2 text-sm text-slate-200 cursor-pointer">
                             <input type="checkbox" name="new-user-units" value="jiaxiao" class="w-4 h-4 rounded border-slate-700 bg-slate-900 accent-teal-500">
                             <span>嘉蕭集團</span>
+                        </label>
+                        <label class="flex items-center space-x-2 text-sm text-slate-200 cursor-pointer">
+                            <input type="checkbox" name="new-user-units" value="prosecutor" class="w-4 h-4 rounded border-slate-700 bg-slate-900 accent-amber-500">
+                            <span>檢察官（跨分區唯讀）</span>
                         </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
@@ -12773,16 +12781,17 @@ async function republishAnnouncement(id) {
                 // 舊程式誤寫 login-modal；實際登入視窗 ID 是 modal-login。
                 setTimeout(() => document.getElementById('modal-login')?.classList.remove('hidden'), 80);
             }
-            if(tabId==='police'&&ntpcHasDepartmentAccess('police'))ntpcV21EnsurePoliceRules();
-            if (tabId === 'police' && !ntpcHasDepartmentAccess('police')) {
+            if(tabId==='admin' && ntpcProsecutorOnly(currentUser) && !canAccessManagementCenter(currentUser)) {showToast('檢察官身分不包含管理中心。','warning');tabId='home';}
+            if(tabId==='police'&&ntpcHasDepartmentAccess('police')&&!ntpcProsecutorReadonlyTab('police'))ntpcV21EnsurePoliceRules();
+            if (tabId === 'police' && !ntpcHasDepartmentAccess('police') && !ntpcIsProsecutor(currentUser)) {
                 showToast('目前帳號沒有警務系統權限。', 'warning', '權限不足');
                 tabId = 'home';
             }
-            if (tabId === 'fire' && !ntpcHasDepartmentAccess('fire')) {
+            if (tabId === 'fire' && !ntpcHasDepartmentAccess('fire') && !ntpcIsProsecutor(currentUser)) {
                 showToast('目前帳號沒有消防系統權限。', 'warning', '權限不足');
                 tabId = 'home';
             }
-            if (tabId === 'jiaxiao' && !canAccessJiaxiao()) {showToast('目前帳號沒有嘉蕭集團權限。','warning','權限不足');tabId='home';}
+            if (tabId === 'jiaxiao' && !canAccessJiaxiao() && !ntpcIsProsecutor(currentUser)) {showToast('目前帳號沒有嘉蕭集團權限。','warning','權限不足');tabId='home';}
             if (tabId === 'developer' && !ntpcV21IsDeveloper(currentUser?.account)) {
                 showToast('此功能僅供指定開發者帳號使用','warning','權限不足');
                 tabId='home';
@@ -12806,6 +12815,16 @@ async function republishAnnouncement(id) {
                 activeNav.className = "nav-btn px-4 py-2 rounded-lg text-sm font-medium transition text-blue-400 bg-blue-500/10";
             }
             
+            // 檢察官對沒有其他職業權限的分區，只顯示獨立的紀錄搜尋器。
+            // 有正式兼任職業時，原本的分區操作介面與權限完全不變。
+            if(ntpcProsecutorReadonlyTab(tabId)) {
+                ntpcProsecutorOpenTab(tabId);
+                window.scrollTo({top:0,behavior:'smooth'});
+                closeDesktopMoreMenu();closeMobileMoreMenu();
+                if(typeof ntpcDispatchStop==='function')ntpcDispatchStop();
+                return;
+            }
+            ntpcProsecutorRestoreNativeViews();
             window.scrollTo({ top: 0, behavior: 'smooth' });
             closeDesktopMoreMenu();
             closeMobileMoreMenu();
@@ -15467,6 +15486,7 @@ async function republishAnnouncement(id) {
         }
 
         function updateAccessLocks() {
+            if(!ntpcIsProsecutor(currentUser))ntpcProsecutorRestoreNativeViews();
             ntpcV21RefreshDevNav();
             if (typeof window.ntpcV128RefreshFeatureLocks === 'function') window.ntpcV128RefreshFeatureLocks();
             const policeLock = document.getElementById('police-lock-overlay');
@@ -15504,7 +15524,7 @@ async function republishAnnouncement(id) {
                 fireContent.classList.toggle('hidden', !isFire);
             }
 
-            const jiaxiaoAllowed=canAccessJiaxiao();
+            const jiaxiaoAllowed=canAccessJiaxiao() || ntpcIsProsecutor(currentUser);
             document.getElementById('nav-jiaxiao')?.classList.toggle('hidden',!jiaxiaoAllowed);
             document.getElementById('mobile-nav-jiaxiao')?.classList.toggle('hidden',!jiaxiaoAllowed);
             document.getElementById('jiaxiao-lock-overlay')?.classList.toggle('hidden',jiaxiaoAllowed);
@@ -15520,9 +15540,9 @@ async function republishAnnouncement(id) {
                 if (lockTitle) lockTitle.textContent = '管理中心權限受限';
                 if (lockMsg) lockMsg.textContent = '需具備管理中心所屬單位或管理權限；警專教官僅可使用「專生系統」。';
             }
-            if (adminNav) adminNav.classList.toggle('hidden', !currentUser);
-            if (adminMobileNav) adminMobileNav.classList.toggle('hidden', !currentUser);
-            document.querySelectorAll('[data-v127-tab="admin"]').forEach(el=>el.classList.toggle('hidden',!currentUser));
+            if (adminNav) adminNav.classList.toggle('hidden', !currentUser || (ntpcProsecutorOnly(currentUser) && !canManage));
+            if (adminMobileNav) adminMobileNav.classList.toggle('hidden', !currentUser || (ntpcProsecutorOnly(currentUser) && !canManage));
+            document.querySelectorAll('[data-v127-tab="admin"]').forEach(el=>el.classList.toggle('hidden',!currentUser || (ntpcProsecutorOnly(currentUser) && !canManage)));
             const staffSyncBtn=document.getElementById('ntpc-dispatch-staff-sync-btn');
             if(staffSyncBtn)staffSyncBtn.classList.toggle('hidden',getEffectiveRole(currentUser)!=='admin');
             const createUserBtn = document.getElementById('open-create-user-modal-btn');
@@ -19771,6 +19791,7 @@ async function republishAnnouncement(id) {
             if (units.includes('admin')) names.push('管理中心');
             if (units.includes('jiaxiao')) names.push('嘉蕭集團');
             if (units.includes('academy')) names.push('專科學校');
+            if (units.includes('prosecutor')) names.push('檢察官（跨分區唯讀）');
             return names.join('、') || '未指定';
         }
         function ntpcProtectSuperAdminSelections(prefix) {
@@ -23419,6 +23440,7 @@ window.addEventListener('online',()=>{renderDashSystemStatus();});window.addEven
             if(units.includes('admin'))parts.push('管理中心｜'+((p.permissions||[]).includes('admin')?'最高管理員':'成員'));
             if(units.includes('academy'))parts.push('專科學校｜'+((p.permissions||[]).includes('academyInstructor')?'教官':(p.permissions||[]).includes('academyAssistant')?'助教':'成員'));
             if(units.includes('jiaxiao'))parts.push('嘉蕭集團｜'+((p.permissions||[]).includes('civilianHigh')?'民間高層':'一般成員'));
+            if(units.includes('prosecutor'))parts.push('檢察官｜跨分區唯讀');
             return parts.join('、')||'尚無單位資料';
         }
         async function ntpcV2GetProfile(account,followAlias=true){
@@ -25422,7 +25444,7 @@ function setSidebarStatus(){
   navButtons().forEach(btn=>{
     const tab=btn.dataset.v127Tab;
     if(btn.dataset.v127Role==='admin')btn.classList.toggle('hidden',!currentUser);
-    if(btn.dataset.v127Role==='jiaxiao')btn.classList.toggle('hidden',!currentUser||!canAccessJiaxiao());
+    if(btn.dataset.v127Role==='jiaxiao')btn.classList.toggle('hidden',!currentUser||!(canAccessJiaxiao()||ntpcIsProsecutor(currentUser)));
     const pane=el('tab-'+tab),active=!!pane&&!pane.classList.contains('hidden');
     btn.classList.toggle('is-active',active);
   });
@@ -25719,8 +25741,8 @@ function get(id){return document.getElementById(id)}
 function make(tag,attrs={},html=''){const e=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>{if(k==='class')e.className=v;else e.setAttribute(k,v)});e.innerHTML=html;return e}
 function featureAllowed(choice){
   if(!currentUser)return false;
-  if(choice==='police'||choice==='wanted')return typeof ntpcHasDepartmentAccess==='function' && ntpcHasDepartmentAccess('police');
-  if(choice==='fire')return typeof ntpcHasDepartmentAccess==='function' && ntpcHasDepartmentAccess('fire');
+  if(choice==='police'||choice==='wanted')return (typeof ntpcHasDepartmentAccess==='function' && ntpcHasDepartmentAccess('police')) || ntpcIsProsecutor(currentUser);
+  if(choice==='fire')return (typeof ntpcHasDepartmentAccess==='function' && ntpcHasDepartmentAccess('fire')) || ntpcIsProsecutor(currentUser);
   if(choice==='bot-console')return typeof canAccessManagementCenter==='function' && canAccessManagementCenter();
   return false;
 }
@@ -28439,5 +28461,175 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 }
 </style>
 
+<style id="ntpc-v222-prosecutor-readonly-css">
+#tab-police.ntpc-prosecutor-readonly > :not(.ntpc-prosecutor-portal),
+#tab-fire.ntpc-prosecutor-readonly > :not(.ntpc-prosecutor-portal),
+#tab-jiaxiao.ntpc-prosecutor-readonly > :not(.ntpc-prosecutor-portal),
+#tab-academy.ntpc-prosecutor-readonly > :not(.ntpc-prosecutor-portal),
+#tab-dashboard.ntpc-prosecutor-readonly > :not(.ntpc-prosecutor-portal){display:none!important}
+.ntpc-prosecutor-portal{display:none;padding:clamp(14px,3vw,28px);border:1px solid rgba(213,177,106,.24);border-radius:22px;background:linear-gradient(145deg,#1a1b20,#101115);color:#eee7dd;min-height:400px;max-width:100%;overflow:hidden}
+#tab-police.ntpc-prosecutor-readonly > .ntpc-prosecutor-portal,
+#tab-fire.ntpc-prosecutor-readonly > .ntpc-prosecutor-portal,
+#tab-jiaxiao.ntpc-prosecutor-readonly > .ntpc-prosecutor-portal,
+#tab-academy.ntpc-prosecutor-readonly > .ntpc-prosecutor-portal,
+#tab-dashboard.ntpc-prosecutor-readonly > .ntpc-prosecutor-portal{display:block}
+.ntpc-prosecutor-portal select,.ntpc-prosecutor-portal input{color:#f4eee3;background:#0e1016;border:1px solid #48413a;border-radius:10px;padding:11px 12px;width:100%;min-width:0}
+.ntpc-prosecutor-portal button{border-radius:10px;background:#342b1b;color:#f0d69b;border:1px solid #7b6241;padding:10px 15px;cursor:pointer}
+.ntpc-prosecutor-portal button:disabled{opacity:.5;cursor:default}
+.ntpc-prosecutor-portal .ntpc-prosecutor-status{color:#b7b1a8;font-size:13px;margin:13px 0;white-space:pre-wrap}
+.ntpc-prosecutor-filters{display:grid;grid-template-columns:minmax(160px,1fr) minmax(190px,1.6fr) auto auto;gap:10px;align-items:end;margin-top:15px}
+.ntpc-prosecutor-filters label{font-size:13px;color:#ddcda8;display:grid;gap:7px}
+.ntpc-prosecutor-records{display:grid;gap:10px;max-width:100%;margin-top:14px}
+.ntpc-prosecutor-record{border:1px solid #36393e;background:#17191e;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.ntpc-prosecutor-record summary{cursor:pointer;list-style-position:inside;line-height:1.7;font-weight:600}
+.ntpc-prosecutor-record pre{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;line-height:1.6;font-size:12px;color:#d6d3ce;background:#0c0e12;padding:12px;border-radius:10px;max-height:55vh;overflow:auto}
+.ntpc-prosecutor-meta{font-size:12px;color:#9e9c9b;margin:6px 0 10px}
+@media(max-width:850px){.ntpc-prosecutor-filters{grid-template-columns:1fr 1fr}.ntpc-prosecutor-portal{display:none;padding:14px}}
+@media(max-width:540px){.ntpc-prosecutor-filters{grid-template-columns:1fr}}
+</style>
+<script id="ntpc-v222-prosecutor-readonly-script">
+// 檢察官為獨立兼任單位；這裡只提供記錄查詢與瀏覽，不授予任何既有寫入權限。
+// Firestore 的實際閱讀／寫入授權仍由 Security Rules 控制。
+const NTPC_PROSECUTOR_COLLECTIONS=Object.freeze({
+  police:[
+    ['警察案件報告','policeReports'],['警察待審／退件','policePendingReports'],
+    ['通緝申請','wantedPendingRecords'],['核准通緝','wantedRecords'],
+    ['交通事件／罰單','policeTrafficTickets'],['警務獎懲','policePunishments'],
+    ['警務打卡紀錄','policeClocks'],['市民資料','citizenRecords'],['車輛資料','vehicleRecords']
+  ],
+  fire:[
+    ['消防案件','fireReports'],['消防待審／退件','firePendingReports'],
+    ['EMS 救護報告','emsReports'],['EMS 待審／退件','emsPendingReports'],
+    ['消防獎懲','firePunishments'],['消防打卡紀錄','fireClocks']
+  ],
+  jiaxiao:[
+    ['嘉蕭醫療報告','jiaxiaoMedicalReports'],['醫療待審／退件','jiaxiaoMedicalPendingReports'],
+    ['殯葬報告','jiaxiaoFuneralReports'],['殯葬待審／退件','jiaxiaoFuneralPendingReports'],
+    ['病患就診','jiaxiaoHospitalVisits'],['掛號登記','jiaxiaoHospitalRegistrations'],
+    ['線上掛號','jiaxiaoHospitalOnlineRegistrations'],['住院登記','jiaxiaoHospitalAdmissions'],
+    ['醫院收據','jiaxiaoHospitalReceipts'],['醫療費用台帳','jiaxiaoHospitalLedger'],
+    ['嘉蕭打卡紀錄','jiaxiaoClocks']
+  ],
+  academy:[['專科學校報告','academyReportsV138']],
+  dashboard:[['警務勤務紀錄','policeClocks'],['消防勤務紀錄','fireClocks'],['嘉蕭勤務紀錄','jiaxiaoClocks']]
+});
+function ntpcIsProsecutor(u=typeof currentUser==='undefined'?null:currentUser){
+  return !!u && getUserUnits(u).includes('prosecutor');
+}
+function ntpcProsecutorOnly(u=typeof currentUser==='undefined'?null:currentUser){
+  return ntpcIsProsecutor(u)&&!getUserUnits(u).some(x=>['police','fire','admin','jiaxiao','academy'].includes(x));
+}
+function ntpcProsecutorReadonlyTab(tab,u=typeof currentUser==='undefined'?null:currentUser){
+  if(!ntpcIsProsecutor(u)||!NTPC_PROSECUTOR_COLLECTIONS[tab])return false;
+  const units=getUserUnits(u);
+  if(getEffectiveRole(u)==='admin')return false;
+  if(tab==='police')return !units.includes('police');
+  if(tab==='fire')return !units.includes('fire');
+  if(tab==='jiaxiao')return !canAccessJiaxiaoNative(u);
+  if(tab==='academy')return !units.includes('academy');
+  if(tab==='dashboard')return ntpcProsecutorOnly(u);
+  return false;
+}
+function canAccessJiaxiaoNative(u){
+  if(!u)return false;
+  return getUserUnits(u).includes('jiaxiao')||getUserUnits(u).includes('admin')||
+      hasUserPermission(u,'civilianMember')||hasUserPermission(u,'civilianHigh');
+}
+function ntpcProsecutorRestoreNativeViews(){
+  document.querySelectorAll('.ntpc-prosecutor-readonly').forEach(tab=>tab.classList.remove('ntpc-prosecutor-readonly'));
+}
+const ntpcProsecutorSessions=new Map();
+function ntpcProsecutorSafeValue(input,depth=0){
+  // Block accidental sensitive values embedded inside a report. Never render credentials or internal tokens.
+  if(depth>6)return '（巢狀資料省略）';
+  if(input==null||typeof input!=='object')return input;
+  if(Array.isArray(input))return input.slice(0,150).map(x=>ntpcProsecutorSafeValue(x,depth+1));
+  if(typeof input.toDate==='function')try{return input.toDate().toISOString();}catch(_){}
+  const out={};
+  for(const [key,value] of Object.entries(input).slice(0,110)){
+    if(/password|passwd|\bpass\b|token|secret|privatekey|credential|authorization|apikey|sessionkey|authkey/i.test(key))continue;
+    out[key]=ntpcProsecutorSafeValue(value,depth+1);
+  }
+  return out;
+}
+function ntpcProsecutorRender(tab){
+  const state=ntpcProsecutorSessions.get(tab),root=document.getElementById('ntpc-prosecutor-'+tab);
+  if(!state||!root)return;
+  const text=String(root.querySelector('[data-prosecutor-query]')?.value||'').trim().toLowerCase();
+  const rows=text?state.rows.filter(row=>JSON.stringify(row).toLowerCase().includes(text)):state.rows;
+  const list=root.querySelector('[data-prosecutor-records]');
+  list.replaceChildren();
+  if(!rows.length){const p=document.createElement('p');p.className='ntpc-prosecutor-status';p.textContent=state.rows.length?'沒有符合目前已載入資料的紀錄':'尚未載入資料。請按「查詢紀錄」。';list.append(p);}
+  for(const record of rows.slice(0,400)){
+    const card=document.createElement('details');card.className='ntpc-prosecutor-record';
+    const title=document.createElement('summary');
+    const r=record.data;
+    title.textContent=String(r.caseId||r.reportId||r.title||r.name||r.patientName||r.memberName||r.id||record.id||'未命名紀錄');
+    const meta=document.createElement('div');meta.className='ntpc-prosecutor-meta';
+    meta.textContent='文件 ID：'+record.id+'｜狀態：'+String(r.reviewStatus||r.status||'--')+'｜時間：'+String(r.submittedAt||r.timestamp||r.createdAt||r.time||'--');
+    const content=document.createElement('pre');content.textContent=JSON.stringify(ntpcProsecutorSafeValue(r),null,2);
+    card.append(title,meta,content);list.append(card);
+  }
+  const status=root.querySelector('[data-prosecutor-status]');
+  if(status && !state.busy)status.textContent='已載入 '+state.rows.length+' 筆｜目前篩選 '+rows.length+' 筆'+(state.hasMore?'｜尚有下一批':'｜目前批次已讀完')+'。搜尋僅針對已載入的紀錄；可按「載入下一批」擴大範圍。';
+  const more=root.querySelector('[data-prosecutor-more]');
+  if(more){more.disabled=state.busy;more.hidden=!state.hasMore;}
+}
+async function ntpcProsecutorFetch(tab,more=false){
+  const root=document.getElementById('ntpc-prosecutor-'+tab),state=ntpcProsecutorSessions.get(tab);
+  if(!root||!state||state.busy||!ntpcProsecutorReadonlyTab(tab))return;
+  if(!fm||!db){root.querySelector('[data-prosecutor-status]').textContent='雲端尚未就緒，請確認登入狀態。';return;}
+  if(more&&!state.hasMore)return;
+  const collection=root.querySelector('[data-prosecutor-collection]').value;
+  if(!NTPC_PROSECUTOR_COLLECTIONS[tab].some(x=>x[1]===collection))return;
+  const account=String(currentUser?.account||'');
+  state.busy=true;root.querySelector('[data-prosecutor-status]').textContent='正在讀取 '+collection+' 的紀錄…';
+  try{
+    const args=[fm.collection(db,collection)];
+    // 以固定筆數讀取，不使用跨欄位 orderBy，以支援舊案件的不同日期欄位。
+    const queryArgs=[fm.limit(75)];
+    if(more && state.cursor)queryArgs.unshift(fm.startAfter(state.cursor));
+    const snapshot=await fm.getDocs(fm.query(args[0],...queryArgs));
+    if(String(currentUser?.account||'')!==account||!ntpcProsecutorReadonlyTab(tab)||!root.isConnected||root.querySelector('[data-prosecutor-collection]').value!==collection)return;
+    if(!more)state.rows=[];
+    const existing=new Set(state.rows.map(x=>x.id));
+    for(const doc of snapshot.docs)if(!existing.has(doc.id))state.rows.push({id:doc.id,data:doc.data()});
+    state.cursor=snapshot.docs.at(-1)||null;state.hasMore=snapshot.size===75;
+  }catch(error){
+    state.hasMore=false;
+    const status=root.querySelector('[data-prosecutor-status]');
+    status.textContent='讀取失敗：'+(error?.code||error?.message||'未知錯誤')+'。若為 permission-denied，須檢查 Firestore Security Rules，不能只靠 HTML 開放權限。';
+    return;
+  }finally{state.busy=false;}
+  ntpcProsecutorRender(tab);
+}
+function ntpcProsecutorOpenTab(tab){
+  if(!ntpcProsecutorReadonlyTab(tab))return;
+  ntpcProsecutorRestoreNativeViews();
+  const host=document.getElementById('tab-'+tab);if(!host)return;
+  host.classList.add('ntpc-prosecutor-readonly');
+  let portal=document.getElementById('ntpc-prosecutor-'+tab);
+  if(!portal){
+    portal=document.createElement('section');portal.id='ntpc-prosecutor-'+tab;portal.className='ntpc-prosecutor-portal';
+    const heading={police:'警務',fire:'消防／EMS',jiaxiao:'嘉蕭集團',academy:'專科學校',dashboard:'勤務中心'}[tab];
+    portal.innerHTML=`<div class="text-sm font-bold" style="color:#dfbd81">檢察官｜跨分區唯讀查詢</div>
+      <h2 class="text-2xl font-bold mt-2">${heading}｜紀錄瀏覽</h2>
+      <p class="mt-2 text-sm" style="color:#aaa8a4">此介面只提供已授權的記錄瀏覽與搜尋，不提供新增、編輯、刪除、打卡、獎懲或審核操作。</p>
+      <div class="ntpc-prosecutor-filters"><label>紀錄分類<select data-prosecutor-collection></select></label>
+      <label>搜尋已載入紀錄<input type="search" data-prosecutor-query placeholder="案件編號、姓名、內容、日期…" autocomplete="off"></label>
+      <button type="button" data-prosecutor-load>查詢紀錄</button><button type="button" data-prosecutor-more hidden>載入下一批</button></div>
+      <p data-prosecutor-status class="ntpc-prosecutor-status" aria-live="polite">請選擇分類並按查詢；每批讀取 75 筆。</p>
+      <div data-prosecutor-records class="ntpc-prosecutor-records"></div>`;
+    host.prepend(portal);
+    const select=portal.querySelector('[data-prosecutor-collection]');
+    for(const [label,col] of NTPC_PROSECUTOR_COLLECTIONS[tab])select.add(new Option(label,col));
+    select.addEventListener('change',()=>{const s=ntpcProsecutorSessions.get(tab);if(s){s.rows=[];s.cursor=null;s.hasMore=false;}portal.querySelector('[data-prosecutor-query]').value='';portal.querySelector('[data-prosecutor-records]').replaceChildren();portal.querySelector('[data-prosecutor-status]').textContent='已切換分類，請按「查詢紀錄」。';portal.querySelector('[data-prosecutor-more]').hidden=true;});
+    portal.querySelector('[data-prosecutor-query]').addEventListener('input',()=>ntpcProsecutorRender(tab));
+    portal.querySelector('[data-prosecutor-load]').addEventListener('click',()=>{const s=ntpcProsecutorSessions.get(tab);if(s){s.cursor=null;s.hasMore=false;}void ntpcProsecutorFetch(tab,false);});
+    portal.querySelector('[data-prosecutor-more]').addEventListener('click',()=>void ntpcProsecutorFetch(tab,true));
+    ntpcProsecutorSessions.set(tab,{rows:[],cursor:null,hasMore:false,busy:false});
+  }
+}
+</script>
 </body>
 </html>
