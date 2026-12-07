@@ -6751,6 +6751,31 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
             <p id="ntpc-dev-policy-status" class="text-xs text-cyan-200" aria-live="polite">尚未讀取雲端授權設定。</p>
             <p class="text-xs text-amber-200/85">安全提醒：導覽隱藏及網頁帳號檢查只是介面限制；正式站必須在 Firestore Security Rules 或可信任的後端驗證寫入權限，否則不能視為安全的開發者專用功能。</p>
           </div>
+
+          <!-- 登入稽核擴充：只有明確進入開發者專區並操作才查詢 loginSessions。 -->
+          <div id="ntpc-dev-login-audit" class="ntpc-dev-panel rounded-2xl p-5 sm:p-6 space-y-5">
+            <div><h3 class="text-lg font-bold text-white"><i class="fa-solid fa-clock-rotate-left text-amber-300 mr-2"></i>登入稽核｜指定帳號與日期區間</h3>
+              <p class="text-xs text-slate-400 mt-1">查詢 Firestore loginSessions 中的登入日期與時間。手動查詢，不會在進入頁面時自動下載；歷史紀錄依原資料庫實際保留範圍顯示。</p></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="text-xs text-slate-300 space-y-2">使用者帳號（留空查詢所有帳號）<input id="ntpc-dev-audit-account" list="ntpc-dev-audit-account-list" type="text" placeholder="選擇或輸入完整登入帳號" autocomplete="off" class="w-full min-w-0 px-3 py-3 rounded-xl bg-slate-950 border border-slate-700 text-slate-100"><datalist id="ntpc-dev-audit-account-list"></datalist></label>
+              <label class="text-xs text-slate-300 space-y-2">起始日期（含）<input id="ntpc-dev-audit-from" type="date" class="w-full min-w-0 px-3 py-3 rounded-xl bg-slate-950 border border-slate-700 text-slate-100"></label>
+              <label class="text-xs text-slate-300 space-y-2">結束日期（含）<input id="ntpc-dev-audit-to" type="date" class="w-full min-w-0 px-3 py-3 rounded-xl bg-slate-950 border border-slate-700 text-slate-100"></label>
+            </div>
+            <div class="flex flex-wrap gap-2"><button id="ntpc-dev-audit-search" type="button" class="ntpc-dev-btn-primary"><i class="fa-solid fa-magnifying-glass mr-2"></i>查詢全部登入時間</button><button id="ntpc-dev-audit-more" type="button" class="ntpc-dev-btn-secondary hidden">顯示更多 200 筆</button></div>
+            <p id="ntpc-dev-audit-status" role="status" class="text-xs text-cyan-200">尚未查詢。日期使用本機時區當日 00:00 至 23:59:59。</p>
+            <div class="overflow-x-auto rounded-xl border border-slate-700"><table class="min-w-[720px] w-full text-sm text-left"><thead class="bg-slate-950 text-slate-300"><tr><th class="p-3">帳號／RP 名稱</th><th class="p-3">登入日期時間</th><th class="p-3">裝置</th><th class="p-3">登入紀錄 ID</th></tr></thead><tbody id="ntpc-dev-audit-rows" class="divide-y divide-slate-800"></tbody></table></div>
+          </div>
+          <div id="ntpc-dev-login-prune" class="ntpc-dev-panel rounded-2xl border border-rose-500/30 p-5 sm:p-6 space-y-4">
+            <div><h3 class="text-lg font-bold text-rose-300"><i class="fa-solid fa-trash-can mr-2"></i>指定日期區間｜手動刪除登入稽核</h3>
+              <p class="text-xs text-slate-400 mt-1">僅刪除 loginSessions 集合中登入日期落在區間內的文件；不會刪除帳號、裝置封鎖或其他資料。此操作不可復原，先預覽，再進行兩次確認。</p></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="text-xs text-slate-300 space-y-2">刪除起始日期（含）<input id="ntpc-dev-prune-from" type="date" class="w-full px-3 py-3 rounded-xl bg-slate-950 border border-rose-500/30 text-slate-100"></label>
+              <label class="text-xs text-slate-300 space-y-2">刪除結束日期（含）<input id="ntpc-dev-prune-to" type="date" class="w-full px-3 py-3 rounded-xl bg-slate-950 border border-rose-500/30 text-slate-100"></label>
+            </div>
+            <p class="text-xs text-amber-200/90">請先預覽符合區間的所有資料筆數，會依實際筆數產生 Firestore 讀取費用；大量刪除也會產生寫入費用。刪除前確認這是你要清理的區間。</p>
+            <div class="flex flex-wrap gap-2"><button id="ntpc-dev-prune-preview" type="button" class="ntpc-dev-btn-secondary">預覽可刪除筆數</button><button id="ntpc-dev-prune-delete" type="button" disabled class="rounded-xl px-4 py-2 bg-rose-800 hover:bg-rose-700 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-trash-can mr-2"></i>確認永久刪除</button></div>
+            <p id="ntpc-dev-prune-status" role="status" class="text-xs text-rose-200">尚未預覽；不會自動刪除任何文件。</p>
+          </div>
         </section>
         <section id="tab-update-log" class="hidden space-y-8">
             <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
@@ -9652,6 +9677,127 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
             })();
             return ntpcV21FramePolicyPending;
         }
+
+        // V2.2｜開發者登入稽核：依日期範圍分頁查詢，不預載、不修改管理中心的三日摘要。
+        const ntpcDevLoginAuditState={rows:[],shown:0,revision:0,busy:false,pruneDocs:[],pruneKey:'',pruneBusy:false};
+        function ntpcDevLoginAuditAllowed(){return !!currentUser&&ntpcV21IsDeveloper(currentUser.account)&&!!fm&&!!db;}
+        function ntpcDevAuditDateRange(fromId,toId){
+            const first=String(document.getElementById(fromId)?.value||'');
+            const last=String(document.getElementById(toId)?.value||'');
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(first)||!/^\d{4}-\d{2}-\d{2}$/.test(last))throw new Error('請先選擇完整的起訖日期');
+            const from=new Date(first+'T00:00:00'),end=new Date(last+'T00:00:00');
+            if(!Number.isFinite(+from)||!Number.isFinite(+end)||from.getFullYear()<2020||end.getFullYear()>2100||from> end)throw new Error('日期區間無效，請確認起始日不晚於結束日');
+            const until=new Date(end);until.setDate(until.getDate()+1);
+            return {from:+from,until:+until,label:first+' ～ '+last};
+        }
+        async function ntpcDevAuditScan(range,{account='',onPage}={}){
+            const docs=[],collection=fm.collection(db,'loginSessions');let cursor=null;
+            const wanted=String(account||'').trim().toLowerCase();
+            while(true){
+                // 先按 loginAt 範圍查詢，再依 account 過濾；不需要新的複合索引。
+                const constraints=[fm.where('loginAt','>=',range.from),fm.where('loginAt','<',range.until),fm.orderBy('loginAt','asc')];
+                if(cursor)constraints.push(fm.startAfter(cursor));
+                constraints.push(fm.limit(250));
+                const snap=await fm.getDocs(fm.query(collection,...constraints));
+                for(const d of snap.docs){const x=d.data();if(!wanted||String(x.account||'').trim().toLowerCase()===wanted)docs.push({ref:d.ref,id:d.id,...x});}
+                if(onPage)onPage(docs.length,snap.size);
+                if(snap.size<250)break;
+                cursor=snap.docs[snap.docs.length-1];
+            }
+            return docs;
+        }
+        function ntpcDevAuditStatus(id,message){const e=document.getElementById(id);if(e)e.textContent=message;}
+        function ntpcDevAuditRefreshAccounts(){
+            const list=document.getElementById('ntpc-dev-audit-account-list');if(!list)return;
+            const accounts=[...new Set((appData.users||[]).map(x=>String(x.account||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+            list.replaceChildren(...accounts.map(x=>new Option(x,x)));
+        }
+        function ntpcDevAuditRender(){
+            const state=ntpcDevLoginAuditState,host=document.getElementById('ntpc-dev-audit-rows'),more=document.getElementById('ntpc-dev-audit-more');
+            if(!host)return;const fragment=document.createDocumentFragment();
+            const subset=state.rows.slice(state.shown,state.shown+200);
+            for(const r of subset){
+                const tr=document.createElement('tr');tr.className='text-slate-200';
+                const cells=[String(r.account||'--')+'／'+String(r.name||'--'),Number.isFinite(Number(r.loginAt))?formatDateTime(Number(r.loginAt)):String(r.time||'未知'),String(r.device?.platform||'--')+'／'+String(r.device?.browser||'--'),String(r.docId||r.id||'--')];
+                for(const value of cells){const td=document.createElement('td');td.className='p-3 align-top break-all';td.textContent=value;tr.appendChild(td);}fragment.appendChild(tr);
+            }
+            host.appendChild(fragment);state.shown+=subset.length;
+            if(more)more.classList.toggle('hidden',state.shown>=state.rows.length);
+        }
+        async function ntpcDevAuditSearch(){
+            if(!ntpcDevLoginAuditAllowed())return showToast('只有開發者帳號可查詢登入稽核資料','warning');
+            const state=ntpcDevLoginAuditState;if(state.busy||state.pruneBusy)return;
+            let range;try{range=ntpcDevAuditDateRange('ntpc-dev-audit-from','ntpc-dev-audit-to');}catch(e){return showToast(e.message,'warning');}
+            const account=String(document.getElementById('ntpc-dev-audit-account')?.value||'').trim();
+            state.busy=true;state.rows=[];state.shown=0;
+            const host=document.getElementById('ntpc-dev-audit-rows');if(host)host.replaceChildren();
+            const btn=document.getElementById('ntpc-dev-audit-search');if(btn)btn.disabled=true;
+            try{
+                state.rows=await ntpcDevAuditScan(range,{account,onPage:(n)=>ntpcDevAuditStatus('ntpc-dev-audit-status',`正在查詢 ${range.label}：已找到 ${n} 筆…`)});
+                state.rows.sort((a,b)=>Number(b.loginAt||0)-Number(a.loginAt||0));
+                ntpcDevAuditRender();
+                ntpcDevAuditStatus('ntpc-dev-audit-status',`已讀取 ${state.rows.length} 筆完整登入紀錄（${range.label}；${account||'所有帳號'}），目前顯示 ${state.shown} 筆。`);
+            }catch(e){ntpcDevAuditStatus('ntpc-dev-audit-status','讀取失敗：'+String(e.message||e));}
+            finally{state.busy=false;if(btn)btn.disabled=false;}
+        }
+        function ntpcDevPruneInvalidate(){
+            ntpcDevLoginAuditState.pruneKey='';ntpcDevLoginAuditState.pruneDocs=[];
+            const btn=document.getElementById('ntpc-dev-prune-delete');if(btn)btn.disabled=true;
+            ntpcDevAuditStatus('ntpc-dev-prune-status','日期已變更，請重新預覽；尚未刪除任何文件。');
+        }
+        async function ntpcDevPrunePreview(){
+            if(!ntpcDevLoginAuditAllowed())return showToast('只有開發者帳號可預覽登入稽核刪除','warning');
+            const state=ntpcDevLoginAuditState;if(state.busy||state.pruneBusy)return;
+            let range;try{range=ntpcDevAuditDateRange('ntpc-dev-prune-from','ntpc-dev-prune-to');}catch(e){return showToast(e.message,'warning');}
+            state.pruneBusy=true;ntpcDevPruneInvalidate();
+            const btn=document.getElementById('ntpc-dev-prune-preview');if(btn)btn.disabled=true;
+            try{
+                const docs=await ntpcDevAuditScan(range,{onPage:n=>ntpcDevAuditStatus('ntpc-dev-prune-status',`預覽掃描中，已找到 ${n} 筆…`)});
+                state.pruneDocs=docs;state.pruneKey=range.from+'|'+range.until;
+                ntpcDevAuditStatus('ntpc-dev-prune-status',`${range.label} 共 ${docs.length} 筆登入紀錄符合刪除條件（按登入時間）；沒有實際刪除。`);
+                const del=document.getElementById('ntpc-dev-prune-delete');if(del)del.disabled=!docs.length;
+            }catch(e){ntpcDevPruneInvalidate();ntpcDevAuditStatus('ntpc-dev-prune-status','預覽失敗：'+String(e.message||e));}
+            finally{state.pruneBusy=false;if(btn)btn.disabled=false;}
+        }
+        async function ntpcDevPruneDelete(){
+            if(!ntpcDevLoginAuditAllowed())return showToast('只有開發者帳號可刪除登入稽核','warning');
+            const state=ntpcDevLoginAuditState;if(state.busy||state.pruneBusy||!state.pruneKey||!state.pruneDocs.length)return;
+            let range;try{range=ntpcDevAuditDateRange('ntpc-dev-prune-from','ntpc-dev-prune-to');}catch(e){return showToast(e.message,'warning');}
+            if(state.pruneKey!==range.from+'|'+range.until)return ntpcDevPruneInvalidate();
+            const total=state.pruneDocs.length;
+            if(!(await showConfirm(`永久刪除 ${range.label} 的 ${total} 筆 loginSessions 資料？將無法復原，且不會刪除使用者帳號。`,'開發者｜登入稽核刪除確認','繼續確認')))return;
+            if(!(await showConfirm(`最後確認：您將刪除 ${total} 筆登入稽核紀錄。此操作不能復原。`,'最後確認｜永久刪除','永久刪除')))return;
+            // 再驗證日期和登入者，避免確認視窗期間切換欄位造成範圍錯誤。
+            if(!ntpcDevLoginAuditAllowed()||state.pruneKey!==range.from+'|'+range.until)return;
+            state.pruneBusy=true;
+            const deleteBtn=document.getElementById('ntpc-dev-prune-delete');if(deleteBtn)deleteBtn.disabled=true;
+            let deleted=0;
+            try{
+                const auditSaved=await logAdminAction('開發者準備刪除登入稽核',range.label,`預覽筆數：${total}；操作者：${currentUser.account}；集合：loginSessions。`);
+                if(!auditSaved)throw new Error('管理 LOG 無法寫入，為避免缺少稽核紀錄已停止刪除');
+                for(let i=0;i<total;i+=200){
+                    if(!ntpcDevLoginAuditAllowed())throw new Error('開發者身分已失效，已停止刪除');
+                    const batch=fm.writeBatch(db),items=state.pruneDocs.slice(i,i+200);
+                    for(const doc of items)batch.delete(doc.ref);
+                    await batch.commit();deleted+=items.length;
+                    ntpcDevAuditStatus('ntpc-dev-prune-status',`刪除中：已完成 ${deleted} / ${total} 筆…`);
+                }
+                state.pruneDocs=[];state.pruneKey='';state.rows=[];state.shown=0;
+                document.getElementById('ntpc-dev-audit-rows')?.replaceChildren();
+                const finalLogSaved=await logAdminAction('開發者刪除登入稽核',range.label,`已刪除 ${deleted} 筆 loginSessions 紀錄。`);
+                ntpcDevAuditStatus('ntpc-dev-prune-status',finalLogSaved?`完成：已永久刪除 ${deleted} 筆（${range.label}），管理 LOG 已寫入。`:`已永久刪除 ${deleted} 筆（${range.label}），但完成紀錄寫入失敗；請立即檢查管理 LOG。`);
+            }catch(e){
+                ntpcDevAuditStatus('ntpc-dev-prune-status',`刪除未完全完成：已刪 ${deleted} / ${total} 筆。原因：${String(e.message||e)}。請重新預覽確認剩餘文件。`);
+            }finally{state.pruneBusy=false;state.pruneDocs=[];state.pruneKey='';if(deleteBtn)deleteBtn.disabled=true;}
+        }
+        document.addEventListener('DOMContentLoaded',()=>{
+            ntpcDevAuditRefreshAccounts();
+            document.getElementById('ntpc-dev-audit-search')?.addEventListener('click',ntpcDevAuditSearch);
+            document.getElementById('ntpc-dev-audit-more')?.addEventListener('click',()=>{ntpcDevAuditRender();ntpcDevAuditStatus('ntpc-dev-audit-status',`共有 ${ntpcDevLoginAuditState.rows.length} 筆，已顯示 ${ntpcDevLoginAuditState.shown} 筆。`);});
+            for(const id of ['ntpc-dev-prune-from','ntpc-dev-prune-to'])document.getElementById(id)?.addEventListener('change',ntpcDevPruneInvalidate);
+            document.getElementById('ntpc-dev-prune-preview')?.addEventListener('click',ntpcDevPrunePreview);
+            document.getElementById('ntpc-dev-prune-delete')?.addEventListener('click',ntpcDevPruneDelete);
+        });
         function ntpcV21RefreshDevNav(){
             const nav=document.getElementById('ntpc-v21-developer-nav');
             if(nav)nav.classList.toggle('hidden',!ntpcV21IsDeveloper(currentUser?.account));
@@ -9670,6 +9816,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
         }
         async function ntpcV21OpenDeveloperPanel(){
             if(!ntpcV21IsDeveloper(currentUser?.account))return;
+            ntpcDevAuditRefreshAccounts();
             const ok=await ntpcV21LoadFramePolicy();
             ntpcV21RenderDevPolicy();
             if(!ok)document.getElementById('ntpc-dev-policy-status').textContent='無法讀取雲端設定，暫用內建預設。請檢查 Firestore 權限後重新讀取。';
@@ -16555,8 +16702,10 @@ async function republishAnnouncement(id) {
                     const docId=await resolveReportDocId(collectionName,old,old.caseId);
                     if(!docId)throw new Error('找不到筆錄的原始文件。');
                     const update={reportType:'policeInterview',interviewRecord:rec,title,content,postalCode:rec.postalCode||'',suspectName:rec.person,suspectId:rec.identity||'無',suspectIdLast5:ntpcPoliceSuspectLastFive(rec.identity),lastEditedByAccount:currentUser.account,lastEditedByName:currentUser.name||currentUser.account,lastEditedAt:now,updatedAt:now};
+                    const wasRejected=editing.pending&&old.reviewStatus==='rejected';
                     if(editing.pending){Object.assign(update,{reviewStatus:'pending',rejectionReason:'',reviewedBy:'',reviewedByName:'',reviewedAt:0,submittedAt:now});}
                     await fm.updateDoc(fm.doc(db,collectionName,docId),update);
+                    if(wasRejected)void ntpcNotifyDiscordCaseEvent('police',{...old,...update,caseId:old.caseId},'resubmitted');
                     Object.assign(old,update);
                     if(editing.pending){
                         const notice={type:'report',department:'police',caseId:old.caseId,recipientAccount:currentUser.account,recipientAccountNormalized:String(currentUser.account||'').toLowerCase(),status:'pending',title:'筆錄已重新送審',message:`筆錄 ${old.caseId} 已重新送審。`,timestamp:now,read:false};
@@ -16655,8 +16804,11 @@ async function republishAnnouncement(id) {
                     const old=editing.original,col=editing.pending?'policePendingReports':'policeReports';
                     const docId=await resolveReportDocId(col,old,old.caseId);if(!docId)throw new Error('找不到這份交通事件處理表的原始文件。');
                     const update={reportType:'policeTrafficAnalysis',trafficRecord:rec,title,content,postalCode:rec.postalCode||'',suspectName:first.driver||'',suspectVehicle:first.plate||'',lastEditedByAccount:currentUser.account,lastEditedByName:currentUser.name||currentUser.account,lastEditedAt:now,updatedAt:now};
+                    const wasRejected=editing.pending&&old.reviewStatus==='rejected';
                     if(editing.pending)Object.assign(update,{reviewStatus:'pending',rejectionReason:'',reviewedBy:'',reviewedByName:'',reviewedAt:0,submittedAt:now});
-                    await fm.updateDoc(fm.doc(db,col,docId),update);Object.assign(old,update);
+                    await fm.updateDoc(fm.doc(db,col,docId),update);
+                    if(wasRejected)void ntpcNotifyDiscordCaseEvent('police',{...old,...update,caseId:old.caseId},'resubmitted');
+                    Object.assign(old,update);
                     if(editing.pending){try{await fm.setDoc(fm.doc(fm.collection(db,'reportNotifications')),{type:'report',department:'police',caseId:old.caseId,recipientAccount:currentUser.account,recipientAccountNormalized:String(currentUser.account||'').toLowerCase(),status:'pending',title:'交通事件處理表重新送審',message:`交通事件處理表 ${old.caseId} 已重新送審。`,timestamp:now,read:false});}catch(e){console.warn('交通事件通知未送達',e);}}
                     try{await logAdminAction('編輯交通事件處理表',old.caseId,`操作人：${currentUser.name||currentUser.account}（${currentUser.account}）`);}catch(e){console.warn('LOG 寫入失敗',e);}
                     closeModal('modal-police-traffic');editing.pending?renderPoliceReview():renderPoliceReports();renderMyProfile();showSubmitSuccessAnimation('交通事件處理表已儲存',editing.pending?'退件文件已重新送審。':'修改已儲存。');return;
@@ -17014,6 +17166,21 @@ async function republishAnnouncement(id) {
                 console.warn('Discord Webhook 未確認送達：',e?.message||e);
                 return {ok:true,id:ref.id,delivered:false,status:'uncertain',message:'無法確認 Worker 回應，請先查看 Discord 頻道，再人工核對；不要直接重送。'};
             }
+        }
+
+        // V2.2｜退件／重新繳件仍走原本 case 佇列與各單位對應頻道，不新增 Worker API。
+        // 同時提供明確 event 欄位及可見的標題／內文前綴；Worker 若忽略這些欄位，需在原 Worker 支援顯示。
+        function ntpcNotifyDiscordCaseEvent(dept,record,event,reason=''){
+            if(!['police','fire','ems'].includes(String(dept||'')))return Promise.resolve({ok:false,disabled:true});
+            const item={...(record||{})},kind=event==='rejected'?'rejected':'resubmitted';
+            const label=kind==='rejected'?'遭退件':'重新繳件',tag=kind==='rejected'?'【案件退件】':'【重新繳件】';
+            item.discordEvent=kind;item.notificationEvent=kind;item.eventLabel=label;item.eventTime=Date.now();
+            item.title=`${tag} ${String(item.title||item.patient||item.caseId||item.id||'案件')}`.slice(0,180);
+            const detail=kind==='rejected'?`退件原因：${String(reason||item.rejectionReason||'未提供').slice(0,450)}`:'狀態：重新繳件，已送回高層審核';
+            item.content=`${tag} ${detail}\n${String(item.content||item.chiefComplaint||'')}`.slice(0,9000);
+            item.reviewStatus=kind==='rejected'?'rejected':'pending';
+            if(kind==='rejected')item.rejectionReason=String(reason||item.rejectionReason||'');
+            return sendDiscordCaseNotification(dept,item).catch(e=>{console.warn('案件狀態 Discord 通知未確認送達',e);return {ok:false,error:e};});
         }
         function sendDiscordCaseNotification(department,report){
             const dept=department==='ems'?'ems':department==='fire'?'fire':'police';
@@ -17403,6 +17570,7 @@ async function republishAnnouncement(id) {
             if(!r){showToast('找不到案件資料。','error','資料不存在');return;}
             if(status==='approved' && !(await ntpcConfirmReportApproval(dept==='police'?'警察案件／筆錄':dept==='fire'?'消防案件':'EMS 報告',id,r.title||r.patient||id)))return;
             try{
+                const previousReviewStatus=String(r.reviewStatus||'pending');
                 const now=Date.now(), base={...r,reviewStatus:status,reviewedAt:now,reviewedBy:currentUser.account,reviewedByName:ntpcReportStaffLabel(currentUser,'police'),updatedAt:now};
                 if(dept==='police'){base.suspectIdLast5=ntpcPoliceSuspectLastFive(base.suspectId);base.registeredByAccountNormalized=String(base.registeredByAccount||'').trim().toLowerCase();}
                 if(status==='rejected')base.rejectionReason=reason; else delete base.rejectionReason;
@@ -17432,6 +17600,7 @@ async function republishAnnouncement(id) {
                     appData[pendingCol]=[{docId:targetPendingDocId,...base},...pendingList.filter(x=>String(x.caseId||x.id||x.docId)!==id)];
                     appData[reportCol]=reportList.filter(x=>String(x.caseId||x.id||x.docId)!==id);
                 }
+                if(status==='rejected'&&previousReviewStatus!=='rejected')void ntpcNotifyDiscordCaseEvent(dept,{...base,caseId:id},'rejected',reason);
                 try{await removePendingReportNotifications(id,recipient);}catch(e){ntpcMarkSyncError('審核狀況提醒清理',e);}
                 try{await logAdminAction((dept==='ems'?'EMS':dept==='fire'?'消防':'警察')+'案件審核狀態變更',id,ntpcReviewAuditDetail(dept,r,status,status==='rejected'?reason:''));}catch(e){ntpcMarkSyncError('審核狀況稽核',e);}
                 closeModal('modal-edit-review-status'); renderPersonalNotifications(); renderMyProfile(); renderPoliceReview(); renderFireReview(); renderPoliceReports(); renderFireReports(); renderEMSReports();
@@ -17693,6 +17862,7 @@ async function republishAnnouncement(id) {
                 try{await fm.setDoc(fm.doc(db,'reportNotifications',ntpcReviewNoticeId(dept,caseId)),n);}
                 catch(e){rejectionNoticeError=e;ntpcMarkSyncError('退件通知（主資料已更新）',e);}
                 Object.assign(r,patch);
+                if(dept==='police'||dept==='fire'||dept==='ems')void ntpcNotifyDiscordCaseEvent(dept,{...r,caseId:caseId},'rejected',reason);
                 try{await removePendingReportNotifications(caseId,recipient);}catch(e){ntpcMarkSyncError('退件待審通知清理',e);}
                 try{await logAdminAction((dept==='ems'?'EMS':dept==='fire'?'消防':dept==='wanted'?'通緝':'警察')+'案件退件',caseId,ntpcReviewAuditDetail(dept,r,'rejected',reason));}catch(e){ntpcMarkSyncError('退件稽核紀錄',e);}
                 closeModal('modal-review-reject');
@@ -18681,7 +18851,7 @@ async function republishAnnouncement(id) {
                     const n={type:'report',department:'fire',caseId:savedId,recipientAccount:pendingObj.registeredByAccount,recipientAccountNormalized:String(pendingObj.registeredByAccount||'').trim().toLowerCase(),status:'pending',title:old?'EMS報告已重新送件':'EMS報告已送出，等待消防高層審核',message:old?`EMS報告 ${savedId} 已重新送入消防高層審核。`:`EMS報告 ${savedId} 已送入消防高層審核系統。`,timestamp:now,read:false};
                     try{const nr=fm.doc(fm.collection(db,'reportNotifications'));await fm.setDoc(nr,n);}catch(notificationError){console.warn('EMS 已儲存，但個人通知未成功：',notificationError);showToast('EMS 案件已儲存，但個人通知失敗。','warning','通知異常');}
                     // 成功寫入後才允許發 Discord 通知，且通知失敗不視為案件失敗。
-                    try{await sendDiscordCaseNotification('ems',pendingObj);}catch(discordError){console.warn('EMS 已儲存，但 Discord 通知失敗：',discordError);}
+                    try{await (old&&old.reviewStatus==='rejected'?ntpcNotifyDiscordCaseEvent('ems',{...pendingObj,caseId:savedId},'resubmitted'):sendDiscordCaseNotification('ems',pendingObj));}catch(discordError){console.warn('EMS 已儲存，但 Discord 通知失敗：',discordError);}
                     try{await logAdminAction(old?'EMS報告退件後重新送件':'提交EMS報告等待消防高層審核',savedId);}catch(logError){console.warn('EMS 案件已儲存，但 LOG 寫入失敗：',logError);}
                     closeModal('modal-ems-report');renderEMSReports();renderFireReview();renderPersonalNotifications();renderMyProfile();showSubmitSuccessAnimation(old?'EMS重新送審成功':'EMS報告送審成功',old?`${savedId} 已重新送入消防高層審核。`:`${savedId} 已送入消防高層審核系統。`);
                 }catch(e){showToast('EMS報告送審失敗：'+e.message,'error','操作失敗');}
@@ -19029,12 +19199,14 @@ async function republishAnnouncement(id) {
                         if(changes.length){const historyEntry={editorAccount:currentUser.account,editorName:currentUser.name||currentUser.account,timestamp:Date.now(),time:formatDateTime(Date.now()),changes};r.editHistory=Array.isArray(r.editHistory)?[...r.editHistory,historyEntry]:[historyEntry];payload.editHistory=r.editHistory;}
                     }
                     if(isPending){
+                        const wasRejected=String(storedReport.reviewStatus||'')==='rejected';
                         const pendingPayload={...payload,reviewStatus:'pending',rejectionReason:'',reviewedAt:0,reviewedBy:'',submittedAt:Date.now(),updatedAt:Date.now()};
                         await fm.updateDoc(fm.doc(db,dept==='police'?'policePendingReports':'firePendingReports',r.docId||r.caseId),pendingPayload);
                         Object.assign(storedReport,r,pendingPayload);
                         await removePendingReportNotifications(nextCaseId,currentUser.account);const notification={type:'report',caseId:nextCaseId,recipientAccount:currentUser.account,recipientAccountNormalized:String(currentUser.account||'').trim().toLowerCase(),status:'pending',title:'案件已重新送件',message:`案件 ${nextCaseId} 已重新送入高層審核。`,timestamp:Date.now(),read:false};
                         const nref=fm.doc(fm.collection(db,'reportNotifications')); await fm.setDoc(nref,notification); /* 個人通知由 reportNotifications onSnapshot 回填，避免本地插入與即時監聽重複。 */
-                        await logAdminAction('案件退件後重新送件',nextCaseId); closeModal('modal-edit'); renderMyProfile(); dept==='police'?renderPoliceReview():renderFireReview(); showSubmitSuccessAnimation('重新送件成功',`案件 ${nextCaseId} 已重新送出，等待高層審核。`);
+                        if(wasRejected)void ntpcNotifyDiscordCaseEvent(dept,{...storedReport,...pendingPayload,caseId:nextCaseId},'resubmitted');
+                         await logAdminAction('案件退件後重新送件',nextCaseId); closeModal('modal-edit'); renderMyProfile(); dept==='police'?renderPoliceReview():renderFireReview(); showSubmitSuccessAnimation('重新送件成功',`案件 ${nextCaseId} 已重新送出，等待高層審核。`);
                     } else if(nextCaseId!==r.caseId){
                         const oldDocId=await resolveReportDocId(collectionName,storedReport,storedReport.caseId);
                         if(!oldDocId) throw new Error('找不到原案件的 Firestore 文件 ID');
@@ -24870,8 +25042,10 @@ async function ntpcFeedbackNotifyManagement(report) {
         const old=editing.original, col=editing.pending?'policePendingReports':'policeReports';
         const docId=await resolveReportDocId(col,old,old.caseId); if(!docId) throw new Error('找不到這份交通事件處理表的原始文件。');
         const update={reportType:'policeTrafficAnalysis',trafficRecord:rec,title,content,postalCode:rec.postalCode||'',suspectName:first.driver||'',suspectVehicle:first.plate||'',videoLinks:rec.attachments||[],videoLink:(rec.attachments||[])[0]||'',lastEditedByAccount:currentUser.account,lastEditedByName:currentUser.name||currentUser.account,lastEditedAt:now,updatedAt:now};
+        const wasRejected=editing.pending&&old.reviewStatus==='rejected';
         if(editing.pending) Object.assign(update,{reviewStatus:'pending',rejectionReason:'',reviewedBy:'',reviewedByName:'',reviewedAt:0,submittedAt:now});
-        await fm.updateDoc(fm.doc(db,col,docId),update); Object.assign(old,update);
+        await fm.updateDoc(fm.doc(db,col,docId),update);
+        if(wasRejected)void ntpcNotifyDiscordCaseEvent('police',{...old,...update,caseId:old.caseId},'resubmitted'); Object.assign(old,update);
         if(editing.pending){ try{ await fm.setDoc(fm.doc(fm.collection(db,'reportNotifications')),{type:'report',department:'police',caseId:old.caseId,recipientAccount:currentUser.account,recipientAccountNormalized:String(currentUser.account||'').toLowerCase(),status:'pending',title:'交通事件處理表重新送審',message:`交通事件處理表 ${old.caseId} 已重新送審。`,timestamp:now,read:false}); }catch(e){ console.warn('交通事件通知未送達',e);} }
         try{ await logAdminAction('編輯交通事件處理表',old.caseId,`操作人：${currentUser.name||currentUser.account}（${currentUser.account}）`); }catch(e){}
         closeModal('modal-police-traffic'); editing.pending?renderPoliceReview():renderPoliceReports(); renderMyProfile(); showSubmitSuccessAnimation('交通事件處理表已儲存',editing.pending?'退件文件已重新送審。':'修改已儲存。'); return;
@@ -25073,7 +25247,7 @@ async function ntpcFeedbackNotifyManagement(report) {
       }
       if(editing){
         const old=editing.original, col=editing.pending?'policePendingReports':'policeReports'; const docId=await resolveReportDocId(col,old,old.caseId); if(!docId) throw new Error('找不到這份刑事鑑定紀錄表的原始文件。');
-        const update={reportType:'policeForensicRecord',forensicRecord:rec,title,content,postalCode:'',suspectName:'',suspectIdLast5:'',suspectVehicle:'',videoLinks:rec.attachments||[],videoLink:(rec.attachments||[])[0]||'',lastEditedByAccount:currentUser.account,lastEditedByName:currentUser.name||currentUser.account,lastEditedAt:now,updatedAt:now}; if(editing.pending) Object.assign(update,{reviewStatus:'pending',rejectionReason:'',reviewedBy:'',reviewedByName:'',reviewedAt:0,submittedAt:now}); await fm.updateDoc(fm.doc(db,col,docId),update); Object.assign(old,update); closeModal('modal-police-forensic'); editing.pending?renderPoliceReview():renderPoliceReports(); renderMyProfile(); showSubmitSuccessAnimation('刑事鑑定紀錄表已儲存',editing.pending?'退件文件已重新送審。':'修改已儲存。'); return;
+        const update={reportType:'policeForensicRecord',forensicRecord:rec,title,content,postalCode:'',suspectName:'',suspectIdLast5:'',suspectVehicle:'',videoLinks:rec.attachments||[],videoLink:(rec.attachments||[])[0]||'',lastEditedByAccount:currentUser.account,lastEditedByName:currentUser.name||currentUser.account,lastEditedAt:now,updatedAt:now}; const wasRejected=editing.pending&&old.reviewStatus==='rejected'; if(editing.pending) Object.assign(update,{reviewStatus:'pending',rejectionReason:'',reviewedBy:'',reviewedByName:'',reviewedAt:0,submittedAt:now}); await fm.updateDoc(fm.doc(db,col,docId),update); if(wasRejected)void ntpcNotifyDiscordCaseEvent('police',{...old,...update,caseId:old.caseId},'resubmitted'); Object.assign(old,update); closeModal('modal-police-forensic'); editing.pending?renderPoliceReview():renderPoliceReports(); renderMyProfile(); showSubmitSuccessAnimation('刑事鑑定紀錄表已儲存',editing.pending?'退件文件已重新送審。':'修改已儲存。'); return;
       }
       if(!getPreparedReportCaseId('police')) throw new Error('尚未取得預計案件編號，請返回重新開啟表單。');
       const report={reportType:'policeForensicRecord',forensicRecord:rec,authorId:currentUser.staffNumber||currentUser.account,authorName:ntpcReportStaffLabel(currentUser,'police'),createdByAccount:currentUser.account,createdByName:ntpcReportStaffLabel(currentUser,'police'),registeredByAccount:currentUser.account,registeredByName:ntpcReportStaffLabel(currentUser,'police'),registeredAt:now,suspectName:'',suspectId:'',suspectVehicle:'',postalCode:'',command:'',supportUnits:[],violations:[],organizedCrime:false,jailMinutes:0,title,content,videoLinks:rec.attachments||[],videoLink:(rec.attachments||[])[0]||'',time:formatDateTime(now),timestamp:now,submittedAt:now,reviewStatus:'pending',reviewedAt:0,reviewedBy:'',reviewedByName:'',rejectionReason:'',remark:'尚未批示',remarks:[]}; const caseId=await ntpcCommitReportWithNumber('police',report); report.caseId=caseId; try{ await fm.setDoc(fm.doc(fm.collection(db,'reportNotifications')),{type:'report',department:'police',caseId,recipientAccount:currentUser.account,recipientAccountNormalized:String(currentUser.account||'').toLowerCase(),status:'pending',title:'刑事鑑定紀錄表已送出',message:`文件 ${caseId} 已送入警務高層審核系統。`,timestamp:Date.now(),read:false}); }catch(e){}
