@@ -1621,9 +1621,19 @@ body.ntpc-premium-ui #ntpc-map-admin-toolbar button { min-height:38px; border:1p
   @media(max-width:640px){#tab-developer .ntpc-dev-grid{grid-template-columns:minmax(0,1fr)}#tab-developer .ntpc-dev-hero{padding:20px}}
 </style>
     <!-- 【分類 17｜雲端同步與快取｜JS】 Firebase 初始化、讀寫包裝及智慧同步提示連動；定位：firebase module -->
-<script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, setDoc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, documentId, startAfter, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+<script id="ntpc-firebase-nonblocking-init">
+        // 將網路 SDK 下載與頁面事件初始化分離：外部模組延遲不得卡住 DOMContentLoaded。
+        (async()=>{
+        const uiReady=document.readyState==='loading'
+            ?new Promise(resolve=>document.addEventListener('DOMContentLoaded',()=>setTimeout(resolve,0),{once:true}))
+            :Promise.resolve();
+        try {
+        const [{initializeApp},{getFirestore,collection,getDocs,getDoc,addDoc,updateDoc,deleteDoc,doc,setDoc,onSnapshot,query,where,orderBy,limit,writeBatch,runTransaction,documentId,startAfter,getCountFromServer}]=await Promise.all([
+            import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
+        ]);
+        // 不論模組快取命中或網路延遲，待本地 DOM 事件註冊完成後再派送 firebase-ready。
+        await uiReady;
 
         // 安全提醒：Firebase Web 設定本身不是祕密；真正的防護必須靠 Firebase Authentication／Security Rules。
         // 安全強化：前端資料只視為不可信輸入；真正權限邊界仍由 Firebase Security Rules 決定。
@@ -1670,6 +1680,14 @@ body.ntpc-premium-ui #ntpc-map-admin-toolbar button { min-height:38px; border:1p
         };
         window.firebaseModules = { collection, getDocs:ntpcTrackFirebase('read',getDocs), getDoc:ntpcTrackFirebase('read',getDoc), addDoc:ntpcTrackFirebase('write',addDoc), updateDoc:ntpcTrackFirebase('write',updateDoc), deleteDoc:ntpcTrackFirebase('write',deleteDoc), doc, setDoc:ntpcTrackFirebase('write',setDoc), onSnapshot:ntpcTrackedSnapshot, query, where, orderBy, limit, writeBatch:ntpcTrackedBatch, runTransaction:ntpcTrackFirebase('write',runTransaction), documentId, startAfter, getCountFromServer:ntpcTrackFirebase('read',getCountFromServer) };
         window.dispatchEvent(new Event('firebase-ready'));
+        } catch(error) {
+            await uiReady;
+            console.warn('雲端初始化失敗：',error?.message||'unknown-error');
+            window.__ntpcFirebaseInitFailed=true;
+            window.dispatchEvent(new Event('ntpc-firebase-init-failed'));
+            window.dispatchEvent(new CustomEvent('ntpc-launch-auth-settled',{detail:{signedIn:false}}));
+        }
+        })();
     </script>
 
 <!-- 【分類 06｜警察系統｜CSS】 警務現場圖：道路編輯器；定位：ntpc-v121-road-styles -->
@@ -5468,7 +5486,8 @@ body.ntpc-v127-layout :is(#tab-police,#tab-fire,#tab-admin,#tab-dashboard,#tab-a
 <style id="ntpc-v180-announcement-mascot">
 /* V181：公告淡入淡出延續；吉祥物改為全身動物版，並依分頁／警用無線電頻道更換帽子與裝備。 */
 .ntpc-announcement-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,12,.56);backdrop-filter:blur(10px) saturate(108%);-webkit-backdrop-filter:blur(10px) saturate(108%);opacity:0;transition:opacity .22s ease;}
-.ntpc-announcement-overlay.is-visible{opacity:1;}
+.ntpc-announcement-overlay:not(.is-visible){pointer-events:none;}
+.ntpc-announcement-overlay.is-visible{opacity:1;pointer-events:auto;}
 .ntpc-announcement-dialog{width:min(100%,760px);max-height:85vh;overflow:auto;border-radius:26px;background:linear-gradient(180deg,rgba(28,30,36,.98),rgba(11,13,18,.99));border:1px solid rgba(214,176,106,.20);box-shadow:0 22px 70px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,247,230,.05);color:#f3f4f6;transform:translateY(10px) scale(.985);opacity:0;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .22s ease;}
 .ntpc-announcement-overlay.is-visible .ntpc-announcement-dialog{transform:translateY(0) scale(1);opacity:1;}
 .ntpc-announcement-dialog-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 14px;background:linear-gradient(180deg,rgba(214,176,106,.12),rgba(214,176,106,0)),linear-gradient(180deg,rgba(28,30,36,.98),rgba(22,24,29,.98));border-bottom:1px solid rgba(214,176,106,.10);}
@@ -5724,7 +5743,8 @@ body.ntpc-v127-layout :is(#tab-police,#tab-fire,#tab-admin,#tab-dashboard,#tab-a
   color:#f5f0e6;font-family:inherit;opacity:0;transition:opacity .24s ease;
   pointer-events:auto;
 }
-#ntpc-login-verify.is-visible{opacity:1}
+#ntpc-login-verify:not(.is-visible),#ntpc-login-verify.is-leaving{pointer-events:none;}
+#ntpc-login-verify.is-visible:not(.is-leaving){opacity:1;pointer-events:auto;}
 #ntpc-login-verify .ntpc-verify-panel{position:relative;width:min(100%,340px);text-align:center;display:flex;flex-direction:column;align-items:center;gap:0;transform:translateY(8px);transition:transform .28s cubic-bezier(.2,.75,.3,1)}
 #ntpc-login-verify.is-visible .ntpc-verify-panel{transform:translateY(0)}
 #ntpc-login-verify .ntpc-verify-overline{font-size:10px;letter-spacing:.3em;color:#d7b777;font-weight:700;opacity:.85;margin-bottom:26px}
@@ -13554,7 +13574,7 @@ function isManagementUser() { return !!currentUser && ['admin','high','senior'].
 function securityActionAllowed(key,cooldownMs=700){const now=Date.now(),last=SECURITY_ACTION_COOLDOWN.get(key)||0;if(now-last<cooldownMs)return false;SECURITY_ACTION_COOLDOWN.set(key,now);return true;}
 
 /* 函式：handleLogin */
-async function handleLogin(){if(!securityActionAllowed('login',900))return;await cloudDataReadyPromise;const device=getDeviceInfo();const acc=document.getElementById('login-username').value.trim(),pass=document.getElementById('login-password').value.trim();if(!acc||!pass){showToast('請完整輸入帳號與密碼！','error','資料不完整');return;}try{const fingerprint=getDeviceFingerprint(device),deviceKey=getDeviceKey(device);const [blockedByFingerprint,blockedByKey]=await Promise.all([fm.getDoc(fm.doc(db,'blockedDevices',fingerprint)),fm.getDocs(fm.query(fm.collection(db,'blockedDevices'),fm.where('deviceKey','==',deviceKey)))]);const matches=[];if(blockedByFingerprint.exists())matches.push({docId:blockedByFingerprint.id,...blockedByFingerprint.data()});blockedByKey.docs.forEach(d=>{if(!matches.some(x=>String(x.docId)===String(d.id)))matches.push({docId:d.id,...d.data()});});appData.blockedDevices=matches;/* 登入失敗紀錄只在失敗時依裝置 ID 單筆讀取，不下載整個集合。 */}catch(e){console.warn('登入安全資料讀取失敗：',e);}if(isCurrentDeviceBlocked()){showToast('因異常行為 預防性封鎖 請洽政府信箱','error','裝置已被封鎖');return;}let found=null;
+async function handleLogin(){if(!securityActionAllowed('login',900))return;if(!db||!fm){showToast(window.__ntpcFirebaseInitFailed?'雲端連線初始化失敗，請重新整理或確認網路。':'雲端仍在初始化，請稍後再登入。','warning','暫時無法登入');return;}await cloudDataReadyPromise;const device=getDeviceInfo();const acc=document.getElementById('login-username').value.trim(),pass=document.getElementById('login-password').value.trim();if(!acc||!pass){showToast('請完整輸入帳號與密碼！','error','資料不完整');return;}try{const fingerprint=getDeviceFingerprint(device),deviceKey=getDeviceKey(device);const [blockedByFingerprint,blockedByKey]=await Promise.all([fm.getDoc(fm.doc(db,'blockedDevices',fingerprint)),fm.getDocs(fm.query(fm.collection(db,'blockedDevices'),fm.where('deviceKey','==',deviceKey)))]);const matches=[];if(blockedByFingerprint.exists())matches.push({docId:blockedByFingerprint.id,...blockedByFingerprint.data()});blockedByKey.docs.forEach(d=>{if(!matches.some(x=>String(x.docId)===String(d.id)))matches.push({docId:d.id,...d.data()});});appData.blockedDevices=matches;/* 登入失敗紀錄只在失敗時依裝置 ID 單筆讀取，不下載整個集合。 */}catch(e){console.warn('登入安全資料讀取失敗：',e);}if(isCurrentDeviceBlocked()){showToast('因異常行為 預防性封鎖 請洽政府信箱','error','裝置已被封鎖');return;}let found=null;
         try {
             // V160: Firestore document IDs are case-sensitive. Prefer precise document reads;
             // do not fetch all users as a fallback for the protected admin account.
@@ -22556,6 +22576,104 @@ function openEditUserModal(account) {
             document.getElementById('modal-edit-user').classList.remove('hidden');
         }
 
+/* 【分類 10｜管理中心｜JS】 人員編號異動及警消獎懲同步
+   以帳號為主要識別；舊資料沒有帳號時，只轉移舊編號唯一且姓名一致的紀錄。
+   保留原發布單位、日期、獎懲內容及文件 ID；帳號與歷史紀錄在同一交易提交。 */
+async function ntpcSaveUserWithPunishmentSync(u,docId,targetDocId,userPayload){
+    const oldAccount=String(u.account||docId),oldNumber=String(u.staffNumber||'');
+    const newAccount=String(userPayload.account),newNumber=String(userPayload.staffNumber||'');
+    const oldName=String(u.name||'').trim();
+    const collections=['policePunishments','firePunishments'];
+    const candidates=new Map();
+    const lookup=(collection,field,value)=>fm.getDocs(fm.query(fm.collection(db,collection),fm.where(field,'==',value)));
+    const ownerOf=row=>String(row.memberAccount||'').trim();
+    const add=(collection,snap,legacy)=>candidates.set(collection+'/'+snap.id,{collection,id:snap.id,legacy});
+    const queries=await Promise.all(collections.map(async collection=>{
+        const linked=await lookup(collection,'memberAccount',oldAccount);
+        for(const snap of linked.docs){
+            const row=snap.data();
+            if(String(row.memberId||'')!==newNumber||ownerOf(row)!==newAccount)add(collection,snap,false);
+        }
+        if(!oldNumber||oldNumber===newNumber)return [];
+        const byNumber=await lookup(collection,'memberId',oldNumber);
+        return byNumber.docs.filter(snap=>!ownerOf(snap.data())).map(snap=>({collection,snap}));
+    }));
+    const legacy=queries.flat();
+    let skipped=0;
+    if(legacy.length){
+        const owners=await lookup('users','staffNumber',oldNumber);
+        const unique=owners.docs.length===1&&owners.docs[0].id===docId;
+        for(const {collection,snap} of legacy){
+            if(unique&&oldName&&String(snap.data().memberName||'').trim()===oldName)add(collection,snap,true);
+            else skipped++;
+        }
+    }
+    // 不分批寫入，避免帳號改好了但獎懲只同步了一半。
+    if(candidates.size>450)throw new Error('待同步獎懲超過 450 筆，本次未修改帳號或獎懲，請聯絡開發人員');
+    const changes=await fm.runTransaction(db,async tx=>{
+        const source=fm.doc(db,'users',docId),target=fm.doc(db,'users',targetDocId);
+        const original=await tx.get(source);
+        if(!original.exists())throw new Error('原帳號不存在，請重新整理後再修改');
+        const current=original.data();
+        if(String(current.account||docId)!==oldAccount||String(current.staffNumber||'')!==oldNumber||String(current.name||'').trim()!==oldName)
+            throw new Error('帳號資料已變更，請重新整理後重試');
+        if(docId!==targetDocId&&(await tx.get(target)).exists())throw new Error('新帳號已存在，請使用其他名稱');
+        const entries=await Promise.all([...candidates.values()].map(async candidate=>{
+            const ref=fm.doc(db,candidate.collection,candidate.id);
+            return {...candidate,ref,snap:await tx.get(ref)};
+        }));
+        const patches=[];
+        for(const entry of entries){
+            if(!entry.snap.exists())continue;
+            const row=entry.snap.data(),owner=ownerOf(row);
+            const belongs=owner===oldAccount||(!owner&&entry.legacy&&String(row.memberId||'')===oldNumber&&String(row.memberName||'').trim()===oldName);
+            if(!belongs)throw new Error('獎懲歸屬已變更，請重新整理後重試');
+            if(String(row.memberId||'')===newNumber&&owner===newAccount)continue;
+            const patch={memberId:newNumber,memberAccount:newAccount};
+            patches.push({collection:entry.collection,id:entry.id,patch});
+            tx.update(entry.ref,patch);
+        }
+        if(docId!==targetDocId){tx.set(target,userPayload);tx.delete(source);}
+        else tx.set(target,userPayload,{merge:true});
+        return patches;
+    });
+    return {changes,skipped};
+}
+
+/* 函式：ntpcApplyPunishmentNumberSyncCache｜更新已載入紀錄及本機獎懲快取 */
+function ntpcApplyPunishmentNumberSyncCache(changes){
+    if(!changes.length)return;
+    const patches=new Map(changes.map(change=>[change.collection+'/'+change.id,change.patch]));
+    const update=(collection,rows)=>{
+        for(const row of rows||[]){
+            const patch=patches.get(collection+'/'+String(row.docId||row.id));
+            if(patch)Object.assign(row,patch);
+        }
+    };
+    update('policePunishments',appData.policePunishments);
+    update('policePunishments',ntpcPunishDirectState.rows);
+    update('policePunishments',ntpcPunishDirectState.savedRows);
+    update('firePunishments',ntpcFirePunishments);
+    // 日期分頁仍保留；只更新受影響的本機獎懲快取，不清除其他功能的快取。
+    if(typeof ntpcCachedOpenDB==='function')void ntpcCachedOpenDB().then(cache=>{
+        if(!cache)return;
+        const tx=cache.transaction('items','readwrite');
+        tx.objectStore('items').openCursor().onsuccess=e=>{
+            const cursor=e.target.result;if(!cursor)return;
+            const item=cursor.value,kind=String(item.id||'');
+            const match=kind.match(/\|punishment:(police|fire):/);
+            if(match&&Array.isArray(item.rows)){
+                update(match[1]+'Punishments',item.rows);
+                cursor.update(item);
+            }
+            cursor.continue();
+        };
+    }).catch(e=>console.warn('獎懲本機快取同步失敗',e));
+    if(ntpcPunishDirectState.active)ntpcPunishmentDirectBack(false);
+    if(ntpcPolicePunishmentsLoaded)renderPolicePunishments();
+    if(ntpcFirePunishmentLoaded)ntpcRenderFirePunishments();
+}
+
 /* 函式：submitEditUser */
 async function submitEditUser() {
             const origAccount=document.getElementById('edit-user-original-account').value, superTarget=isSuperAdminAccount(origAccount), superOperator=!!currentUser&&isSuperAdminAccount(currentUser.account);
@@ -22596,7 +22714,10 @@ async function submitEditUser() {
             const docId=u.docId||origAccount, targetDocId=superTarget?docId:account;
             const userPayload={account:updatedUser.account,name:updatedUser.name,pass:updatedUser.pass,role:updatedUser.role,permissions:updatedUser.permissions,units:updatedUser.units,unitRoles:updatedUser.unitRoles,staffNumber:updatedUser.staffNumber||'',policeDivision:updatedUser.policeDivision||'',fireDivision:updatedUser.fireDivision||'',robloxId:updatedUser.robloxId||'',avatarUrl:updatedUser.avatarUrl||'',avatarCrop:updatedUser.avatarCrop||null,frameStyle:updatedUser.frameStyle||'none',avatarUpdatedAt:updatedUser.avatarUpdatedAt||0,online:false,lastSeen:0,lastLoginAt:updatedUser.lastLoginAt||0,lastDevice:updatedUser.lastDevice||null,...(updatedUser.siteAgreement?{siteAgreement:updatedUser.siteAgreement}:{}),...(superTarget?{protected:true}:{})};
             try {
-                if(!superTarget && docId!==targetDocId){
+                let punishmentSync={changes:[],skipped:0};
+                if(staffNumber){
+                    punishmentSync=await ntpcSaveUserWithPunishmentSync(u,docId,targetDocId,userPayload);
+                }else if(!superTarget && docId!==targetDocId){
                     await fm.runTransaction(db, async transaction => {
                         const targetRef=fm.doc(db,'users',targetDocId),sourceRef=fm.doc(db,'users',docId);
                         const [targetSnap,sourceSnap]=await Promise.all([transaction.get(targetRef),transaction.get(sourceRef)]);
@@ -22608,11 +22729,16 @@ async function submitEditUser() {
                 }else{await fm.setDoc(fm.doc(db,'users',targetDocId),userPayload,{merge:true});} // V164：保留 rememberedDevicesV149、既有工作階段與未編輯欄位
                 Object.assign(u,updatedUser,{docId:targetDocId});
                 if(superOperator&&superTarget)currentUser={...u};
+                // 同步成功後才更新畫面，避免寫入失敗卻顯示已轉移。
+                try{ntpcApplyPunishmentNumberSyncCache(punishmentSync.changes);}catch(e){console.warn('獎懲畫面更新失敗',e);}
+                if(punishmentSync.changes.length)changedFields.push('歷史獎懲編號同步：'+punishmentSync.changes.length+' 筆');
                 if(changedFields.length){
                     const logTarget=oldAccount!==String(account)?`${oldAccount} → ${account}`:oldAccount;
                     await logAdminAction('編輯帳號資訊',logTarget,`管理員帳號：${currentUser?.account||'未知'}；${changedFields.join('；')}`);
                 }
-                closeModal('modal-edit-user'); renderAdminUsers(); populateMemberSelects(); updateUserBadge(); updateAccessLocks(); showToast('帳號資料更新成功。','success','操作成功');
+                closeModal('modal-edit-user'); renderAdminUsers(); populateMemberSelects(); updateUserBadge(); updateAccessLocks();
+                showToast('帳號資料更新成功。'+(punishmentSync.changes.length?' 已同步 '+punishmentSync.changes.length+' 筆警消獎懲。':''),'success','操作成功');
+                if(punishmentSync.skipped)showToast('另有 '+punishmentSync.skipped+' 筆舊獎懲缺少可確認的帳號歸屬，已保留原紀錄，請人工核對。','warning','部分舊紀錄未轉移');
                 if(avatarChanged||oldAccount!==account){
                     if(oldAccount!==account){
                         ntpcAvatarCache.delete(oldAccount);
@@ -27799,19 +27925,35 @@ function ntpcSubmitVehicleRevocation(event){event.preventDefault();const until=d
 function ntpcRemoveVehicleRevocation(){if(!confirm('確定解除此車輛的吊銷狀態？將保留最後操作人與時間。'))return;ntpcWriteVehicleRevocation({revocationUntil:'',revocationReason:''});}
 async function ntpcProfileLoadAwards(){
   const host=document.getElementById('ntpc-profile-awards-result');if(!host||!currentUser)return;
-  host.textContent='正在查詢本人獎懲…';const acc=String(currentUser.account||'').toLowerCase(),staff=String(currentUser.staffNumber||'').toLowerCase();
+  host.textContent='正在查詢本人獎懲…';
+  const accountValue=String(currentUser.account||''),staffValue=String(currentUser.staffNumber||''),profileName=String(currentUser.name||'').trim();
+  const acc=accountValue.toLowerCase(),staff=staffValue.toLowerCase();
   try {
     // No broad automatic fetch at login; explicit click only. Firestore rules still control access.
     const sources=[['警務','policePunishments'],['消防','firePunishments']];const sections=[];
     for(const [department,collection] of sources){
       let rows=[];
-      try{const cache=department==='警務'?appData.policePunishments:appData.firePunishments;if(Array.isArray(cache)&&cache.length)rows=cache;
-      else {const q=fm.query(fm.collection(db,collection),fm.where('memberAccount','==',currentUser.account),fm.limit(100));const docs=await fm.getDocs(q);rows=docs.docs.map(d=>d.data());}}
+      try{
+        // 只查本人帳號及目前編號，不使用日期分頁快取，以免漏算轉移前的歷史獎懲。
+        const linked=await fm.getDocs(fm.query(fm.collection(db,collection),fm.where('memberAccount','==',accountValue)));
+        const byId=new Map(linked.docs.map(d=>[d.id,d.data()]));
+        if(staffValue&&profileName){
+          try{
+            const legacy=await fm.getDocs(fm.query(fm.collection(db,collection),fm.where('memberId','==',staffValue)));
+            for(const d of legacy.docs){
+              const p=d.data();
+              if(!String(p.memberAccount||'').trim()&&String(p.memberName||'').trim()===profileName)byId.set(d.id,p);
+            }
+          }catch(e){console.warn('無法補查缺少帳號歸屬的舊獎懲',e);}
+        }
+        rows=[...byId.values()];
+      }
       catch(e){sections.push(department+'：無法載入（'+e.message+'）');continue;}
       const mine=rows.filter(p=>String(p.memberAccount||'').toLowerCase()===acc || (!p.memberAccount&&staff&&String(p.memberId||'').toLowerCase()===staff));
       const tally={};for(const p of mine){const arr=Array.isArray(p.items)?p.items:typeof p.item==='string'?p.item.split(/[、,，]/):[];for(const item of arr){const text=String(item).trim().replace(/^警告(?=x[1-5]$)/,'申誡');if(!text)continue;const m=text.match(/^(.*?)(?:x(\d+))?$/);const label=m?.[1]||text;const count=Number(m?.[2]||1);tally[label]=(tally[label]||0)+count;}}
       sections.push(department+'（'+mine.length+' 筆）：'+(Object.keys(tally).length?Object.entries(tally).map(([k,v])=>k+' × '+v).join('、'):'無獎懲紀錄'));
     }
+    if(String(currentUser?.account||'')!==accountValue)return;
     host.replaceChildren(...sections.map(item=>{const p=document.createElement('p');p.className='py-1';p.textContent=item;return p;}));
   }catch(error){host.textContent='查詢失敗：'+error.message;}
 }
@@ -31091,7 +31233,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     dialog.append(inner); overlay.append(dialog);
     let closed=false; dismiss=async()=>{ if(closed) return; closed=true; overlay.classList.remove('is-visible'); await sleep(180); overlay.remove(); };
     close.addEventListener('click',dismiss); overlay.addEventListener('click',e=>{ if(e.target===overlay) dismiss(); }); overlay.addEventListener('keydown',e=>{ if(e.key==='Escape') dismiss(); });
-    document.body.append(overlay); requestAnimationFrame(()=>overlay.classList.add('is-visible')); close.focus();
+    document.body.append(overlay);
+    const reveal=()=>{if(!closed&&overlay.isConnected)overlay.classList.add('is-visible');};
+    requestAnimationFrame(reveal);setTimeout(reveal,120);close.focus();
   }
   window.ntpcViewAllAnnouncements=function(){ const rows=getActiveAnnouncements().slice().reverse(); document.getElementById('ntpc-announcement-list-modal')?.remove(); makeAnnouncementModal('list', rows); };
   window.ntpcViewFullAnnouncement=function(encodedId){ let id=''; try{id=decodeURIComponent(encodedId||'');}catch(_){return;} const a=(appData.announcements||[]).find(item=>String(item.docId||item.id||'')===id); if(!a) return; document.getElementById('ntpc-announcement-detail-modal')?.remove(); makeAnnouncementModal('detail', a); };
@@ -31580,7 +31724,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     lockedY=window.scrollY;
     bodyStyles={position:document.body.style.position,top:document.body.style.top,width:document.body.style.width,overflow:document.body.style.overflow};
     document.body.style.position='fixed';document.body.style.top=`-${lockedY}px`;document.body.style.width='100%';document.body.style.overflow='hidden';
-    root.hidden=false;requestAnimationFrame(()=>root.classList.add('is-open'));
+    root.hidden=false;
+    const reveal=()=>{if(!root.hidden)root.classList.add('is-open');};
+    requestAnimationFrame(reveal);setTimeout(reveal,120);
     setView('landing');
     root.querySelector('.ntpc-about-nav [data-about-view="landing"]')?.focus({preventScroll:true});
   }
@@ -32857,6 +33003,7 @@ function renderStatus(){
  if(!navigator.onLine){label='網路已中斷';sub='最新讀寫尚未確認，請勿重複送出。';tone='bad';}
  else if(latest){label=latest.label;sub=latest.message;tone='bad';}
  else if(active.size){label='資料同步中';sub='正在等待 '+active.size+' 個雲端操作回應';tone='wait';}
+ else if(!ready&&window.__ntpcFirebaseInitFailed){label='雲端初始化失敗';sub='請確認網路或重新整理；本機頁面仍可操作。';tone='bad';}
  else if(!ready){label='等待雲端初始化';sub='尚未取得雲端連線資訊';tone='wait';}
  else if(lastSuccess){label='最近同步成功';sub='最近一次雲端讀寫已確認';tone='ok';}
  else if(cacheAt){label='目前為快取資料';sub='尚未確認最新雲端資料';tone='wait';}
@@ -32898,6 +33045,7 @@ function init(){
  byId('ntpc-smart-sync-clear')?.addEventListener('click',()=>{issues.clear();toastIssue=null;renderStatus();});
  window.addEventListener('online',renderStatus);window.addEventListener('offline',renderStatus);
  window.addEventListener('firebase-ready',()=>{ready=true;renderStatus();});
+  window.addEventListener('ntpc-firebase-init-failed',renderStatus);
  window.addEventListener('ntpc-launch-auth-settled',()=>{refreshQuick();renderStatus();});
  window.addEventListener('storage',e=>{if(e.key===key(account())){memory.delete(account());lastSignature='';refreshQuick();}});
 }
