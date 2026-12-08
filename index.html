@@ -22578,12 +22578,37 @@ function openEditUserModal(account) {
 
 /* 【分類 10｜管理中心｜JS】 人員編號異動及警消獎懲同步
    以帳號為主要識別；舊資料沒有帳號時，只轉移舊編號唯一且姓名一致的紀錄。
-   保留原發布單位、日期、獎懲內容及文件 ID；帳號與歷史紀錄在同一交易提交。 */
+   保留原發布單位、日期、獎懲內容及文件 ID；帳號與歷史紀錄在同一交易提交。
+   只允許同職業調動或編號異動同步；任何跨職業異動都保留舊獎懲編號。
+   記錄轉調界線，防止日後重新儲存時補轉。 */
+/* 函式：ntpcIsCrossProfessionTransfer｜比較實際職業，不受分隊、職級及單純管理中心兼權影響。 */
+function ntpcIsCrossProfessionTransfer(oldUser,newUser){
+    const professionKeys=user=>{
+        const units=getUserUnits(user);
+        const actual=units.filter(unit=>unit!=='admin');
+        // 管理中心若為兼任權限，不改變本職；若為唯一單位，則視為獨立職業。
+        return (actual.length?actual:units).sort();
+    };
+    const before=professionKeys(oldUser),after=professionKeys(newUser);
+    // 職業組合有增減或替換均保守視為跨職業；兼職變動不誤帶其他職業的歷史獎懲。
+    return !before.length||!after.length||before.length!==after.length||before.some((unit,i)=>unit!==after[i]);
+}
 async function ntpcSaveUserWithPunishmentSync(u,docId,targetDocId,userPayload){
     const oldAccount=String(u.account||docId),oldNumber=String(u.staffNumber||'');
     const newAccount=String(userPayload.account),newNumber=String(userPayload.staffNumber||'');
     const oldName=String(u.name||'').trim();
-    const collections=['policePunishments','firePunishments'];
+    const crossTransfer=ntpcIsCrossProfessionTransfer(u,userPayload);
+    const previousBoundary=Number(u.punishmentNumberSyncBoundaryAt)||0;
+    const boundary=crossTransfer?Math.max(previousBoundary,Date.now()):previousBoundary;
+    const numberFrozen=row=>crossTransfer||(boundary>0&&!(Number(row.timestamp)>boundary));
+    const makePatch=row=>{
+        const patch={};
+        if(!numberFrozen(row)&&newNumber&&String(row.memberId||'')!==newNumber)patch.memberId=newNumber;
+        if(String(row.memberAccount||'').trim()!==newAccount)patch.memberAccount=newAccount;
+        return patch;
+    };
+    // 跨職業轉調且帳號不變時，不必查詢或寫入任何舊獎懲。
+    const collections=crossTransfer&&oldAccount===newAccount?[]:['policePunishments','firePunishments'];
     const candidates=new Map();
     const lookup=(collection,field,value)=>fm.getDocs(fm.query(fm.collection(db,collection),fm.where(field,'==',value)));
     const ownerOf=row=>String(row.memberAccount||'').trim();
@@ -22592,11 +22617,11 @@ async function ntpcSaveUserWithPunishmentSync(u,docId,targetDocId,userPayload){
         const linked=await lookup(collection,'memberAccount',oldAccount);
         for(const snap of linked.docs){
             const row=snap.data();
-            if(String(row.memberId||'')!==newNumber||ownerOf(row)!==newAccount)add(collection,snap,false);
+            if(Object.keys(makePatch(row)).length)add(collection,snap,false);
         }
-        if(!oldNumber||oldNumber===newNumber)return [];
+        if(crossTransfer||!newNumber||!oldNumber||oldNumber===newNumber)return [];
         const byNumber=await lookup(collection,'memberId',oldNumber);
-        return byNumber.docs.filter(snap=>!ownerOf(snap.data())).map(snap=>({collection,snap}));
+        return byNumber.docs.filter(snap=>!ownerOf(snap.data())&&!numberFrozen(snap.data())).map(snap=>({collection,snap}));
     }));
     const legacy=queries.flat();
     let skipped=0;
@@ -22615,7 +22640,8 @@ async function ntpcSaveUserWithPunishmentSync(u,docId,targetDocId,userPayload){
         const original=await tx.get(source);
         if(!original.exists())throw new Error('原帳號不存在，請重新整理後再修改');
         const current=original.data();
-        if(String(current.account||docId)!==oldAccount||String(current.staffNumber||'')!==oldNumber||String(current.name||'').trim()!==oldName)
+        if(String(current.account||docId)!==oldAccount||String(current.staffNumber||'')!==oldNumber||String(current.name||'').trim()!==oldName||
+           JSON.stringify(getUserUnits(current).sort())!==JSON.stringify(getUserUnits(u).sort())||(Number(current.punishmentNumberSyncBoundaryAt)||0)!==previousBoundary)
             throw new Error('帳號資料已變更，請重新整理後重試');
         if(docId!==targetDocId&&(await tx.get(target)).exists())throw new Error('新帳號已存在，請使用其他名稱');
         const entries=await Promise.all([...candidates.values()].map(async candidate=>{
@@ -22628,16 +22654,18 @@ async function ntpcSaveUserWithPunishmentSync(u,docId,targetDocId,userPayload){
             const row=entry.snap.data(),owner=ownerOf(row);
             const belongs=owner===oldAccount||(!owner&&entry.legacy&&String(row.memberId||'')===oldNumber&&String(row.memberName||'').trim()===oldName);
             if(!belongs)throw new Error('獎懲歸屬已變更，請重新整理後重試');
-            if(String(row.memberId||'')===newNumber&&owner===newAccount)continue;
-            const patch={memberId:newNumber,memberAccount:newAccount};
+            if(entry.legacy&&numberFrozen(row))continue;
+            const patch=makePatch(row);
+            if(!Object.keys(patch).length)continue;
             patches.push({collection:entry.collection,id:entry.id,patch});
             tx.update(entry.ref,patch);
         }
-        if(docId!==targetDocId){tx.set(target,userPayload);tx.delete(source);}
-        else tx.set(target,userPayload,{merge:true});
+        const payload={...userPayload,...(boundary?{punishmentNumberSyncBoundaryAt:boundary}:{})};
+        if(docId!==targetDocId){tx.set(target,payload);tx.delete(source);}
+        else tx.set(target,payload,{merge:true});
         return patches;
     });
-    return {changes,skipped};
+    return {changes,skipped,crossTransfer,boundary};
 }
 
 /* 函式：ntpcApplyPunishmentNumberSyncCache｜更新已載入紀錄及本機獎懲快取 */
@@ -22714,9 +22742,11 @@ async function submitEditUser() {
             const docId=u.docId||origAccount, targetDocId=superTarget?docId:account;
             const userPayload={account:updatedUser.account,name:updatedUser.name,pass:updatedUser.pass,role:updatedUser.role,permissions:updatedUser.permissions,units:updatedUser.units,unitRoles:updatedUser.unitRoles,staffNumber:updatedUser.staffNumber||'',policeDivision:updatedUser.policeDivision||'',fireDivision:updatedUser.fireDivision||'',robloxId:updatedUser.robloxId||'',avatarUrl:updatedUser.avatarUrl||'',avatarCrop:updatedUser.avatarCrop||null,frameStyle:updatedUser.frameStyle||'none',avatarUpdatedAt:updatedUser.avatarUpdatedAt||0,online:false,lastSeen:0,lastLoginAt:updatedUser.lastLoginAt||0,lastDevice:updatedUser.lastDevice||null,...(updatedUser.siteAgreement?{siteAgreement:updatedUser.siteAgreement}:{}),...(superTarget?{protected:true}:{})};
             try {
-                let punishmentSync={changes:[],skipped:0};
-                if(staffNumber){
+                let punishmentSync={changes:[],skipped:0,crossTransfer:false,boundary:Number(u.punishmentNumberSyncBoundaryAt)||0};
+                if(punishmentSync.boundary)userPayload.punishmentNumberSyncBoundaryAt=punishmentSync.boundary;
+                if(staffNumber||ntpcIsCrossProfessionTransfer(u,userPayload)||(punishmentSync.boundary&&oldAccount!==account)){
                     punishmentSync=await ntpcSaveUserWithPunishmentSync(u,docId,targetDocId,userPayload);
+                    if(punishmentSync.boundary)updatedUser.punishmentNumberSyncBoundaryAt=punishmentSync.boundary;
                 }else if(!superTarget && docId!==targetDocId){
                     await fm.runTransaction(db, async transaction => {
                         const targetRef=fm.doc(db,'users',targetDocId),sourceRef=fm.doc(db,'users',docId);
@@ -22731,13 +22761,15 @@ async function submitEditUser() {
                 if(superOperator&&superTarget)currentUser={...u};
                 // 同步成功後才更新畫面，避免寫入失敗卻顯示已轉移。
                 try{ntpcApplyPunishmentNumberSyncCache(punishmentSync.changes);}catch(e){console.warn('獎懲畫面更新失敗',e);}
-                if(punishmentSync.changes.length)changedFields.push('歷史獎懲編號同步：'+punishmentSync.changes.length+' 筆');
+                if(punishmentSync.crossTransfer)changedFields.push('跨職業轉調：保留原獎懲編號');
+                else if(punishmentSync.changes.length)changedFields.push('歷史獎懲編號同步：'+punishmentSync.changes.filter(c=>'memberId' in c.patch).length+' 筆');
                 if(changedFields.length){
                     const logTarget=oldAccount!==String(account)?`${oldAccount} → ${account}`:oldAccount;
                     await logAdminAction('編輯帳號資訊',logTarget,`管理員帳號：${currentUser?.account||'未知'}；${changedFields.join('；')}`);
                 }
                 closeModal('modal-edit-user'); renderAdminUsers(); populateMemberSelects(); updateUserBadge(); updateAccessLocks();
-                showToast('帳號資料更新成功。'+(punishmentSync.changes.length?' 已同步 '+punishmentSync.changes.length+' 筆警消獎懲。':''),'success','操作成功');
+                const transferredCount=punishmentSync.changes.filter(c=>'memberId' in c.patch).length;
+                showToast('帳號資料更新成功。'+(punishmentSync.crossTransfer?' 跨職業轉調，原獎懲編號保持不變。':transferredCount?' 已同步 '+transferredCount+' 筆警消獎懲編號。':''),'success','操作成功');
                 if(punishmentSync.skipped)showToast('另有 '+punishmentSync.skipped+' 筆舊獎懲缺少可確認的帳號歸屬，已保留原紀錄，請人工核對。','warning','部分舊紀錄未轉移');
                 if(avatarChanged||oldAccount!==account){
                     if(oldAccount!==account){
