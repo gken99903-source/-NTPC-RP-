@@ -4768,6 +4768,26 @@ button.bg-blue-600:hover,button.bg-indigo-600:hover,button.bg-emerald-600:hover,
 @keyframes ntpc-v162-reduced-logo {0%,46%{opacity:0;visibility:hidden}47%,100%{opacity:1;visibility:visible}}
 </style>
 
+<!-- 【分類 19｜介面與互動｜CSS】 手機開場防卡與繪製相容；定位：ntpc-mobile-launch-recovery -->
+<style id="ntpc-mobile-launch-recovery">
+#ntpc-mobile-launch-status{display:none;}
+@media (max-width:700px), (hover:none) and (pointer:coarse) {
+  /* 僅開場遮罩：避免手機 WebKit 在固定圖層上疊加全屏模糊、旋轉合成及手勢捲動。 */
+  #ntpc-launch{touch-action:none;overscroll-behavior:contain;}
+  #ntpc-launch::before{content:none!important;animation:none!important;filter:none!important;}
+  #ntpc-launch .ntpc-launch-stage{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+  #ntpc-launch .ntpc-launch-halo{filter:none!important;animation:none!important;opacity:.48;}
+  #ntpc-launch .ntpc-launch-beam{filter:none!important;}
+  /* 首繪之前或畫面更新延遲時仍有清楚文字，而非只顯示黑金空白背景。 */
+  #ntpc-launch.ntpc-launch-paused #ntpc-mobile-launch-status,
+  #ntpc-launch.ntpc-launch-waiting #ntpc-mobile-launch-status{
+    display:block;position:absolute;z-index:12;left:16px;right:16px;bottom:12%;margin:0;
+    text-align:center;color:#ead1a0;font:600 14px/1.5 system-ui,sans-serif;pointer-events:none;
+  }
+  #ntpc-launch.ntpc-launch-waiting #ntpc-mobile-launch-status{bottom:8%;}
+}
+</style>
+
 <!-- 【分類 19｜介面與互動｜CSS】 黑金精品主題及互動樣式；定位：ntpc-v170-premium-visual-system -->
 <style id="ntpc-v170-premium-visual-system">
 /* NTPC V170 · 精品灰黑 + 拉絲香檳金：視覺/互動樣式，無資料或權限行為變更。 */
@@ -6090,6 +6110,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
     </div>
     <div class="ntpc-launch-timeline" aria-hidden="true"><span></span></div>
   </div>
+  <p id="ntpc-mobile-launch-status" role="status">正在載入網站…</p>
   <button id="ntpc-launch-skip" type="button" aria-label="略過報告讀取等待">Skip</button>
 </div>
 <!-- 【分類 19｜介面與互動｜JS】 開場、自動登入判斷及載入動畫控制；定位：ntpc-v162-launch-controller -->
@@ -6101,24 +6122,30 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
   if(!root)return;
   const bar=root.querySelector('.ntpc-launch-timeline span');
   const skip=document.getElementById('ntpc-launch-skip');
+  const mobileStatus=document.getElementById('ntpc-mobile-launch-status');
+  const mobileLaunch=window.matchMedia('(max-width:700px), (hover:none) and (pointer:coarse)').matches;
+  let domReady=document.readyState!=='loading';
   const hasAutoLogin=(()=>{
     try {return !!(localStorage.getItem('ntpcrp_remembered_login_v149')||sessionStorage.getItem('ntpcrp_session'));}
     catch(_) {return false;}
   })();
   let authSettled=!hasAutoLogin, signedIn=false, reportSettled=false;
   let started=false, reached80=false, ended=false;
-  let timer80=null,timerOut=null;
-  function dismiss(){
+  let timer80=null,timerOut=null,mobileStartTimer=null,mobileWatchdog=null;
+  // 手機開場不可因 DOMContentLoaded、背景分頁或雲端回應遲遲未到而永久遮住網站。
+  function pending(){return (mobileLaunch&&!domReady)||(hasAutoLogin&&(!authSettled||(signedIn&&!reportSettled)));}
+  function dismiss(force=false){
     if(ended)return;
     ended=true;
-    clearTimeout(timer80);clearTimeout(timerOut);
+    clearTimeout(timer80);clearTimeout(timerOut);clearTimeout(mobileStartTimer);clearTimeout(mobileWatchdog);
+    if(mobileLaunch&&force){root.style.setProperty('display','none','important');root.remove();return;}
     root.classList.remove('ntpc-launch-waiting');
     root.classList.add('ntpc-launch-dismiss');
     setTimeout(()=>root.remove(),500);
   }
   function maybeFinish(){
-    if(!reached80||ended)return;
-    if(hasAutoLogin&&(!authSettled||(signedIn&&!reportSettled)))return;
+    if(!reached80||ended||timerOut)return;
+    if(pending())return;
     root.classList.remove('ntpc-launch-waiting');
     if(bar){bar.style.transitionDuration='.38s';bar.style.transform='scaleX(1)';}
     timerOut=setTimeout(dismiss,430);
@@ -6126,13 +6153,15 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
   function on80(){
     if(ended)return;
     reached80=true;
-    if(hasAutoLogin&&(!authSettled||(signedIn&&!reportSettled))){
+    if(pending()){
+      if(mobileLaunch&&mobileStatus)mobileStatus.textContent=domReady?'正在等待同步資料…':'正在載入網站…';
       root.classList.add('ntpc-launch-waiting');
     }else maybeFinish();
   }
   function play(){
     if(started||ended||!root.isConnected)return;
     started=true;
+    clearTimeout(mobileStartTimer);
     root.classList.remove('ntpc-launch-paused');
     if(bar)bar.style.transform='scaleX(.8)';
     timer80=setTimeout(on80,3700);
@@ -6147,6 +6176,8 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
     }
     // DOM 內容完整後等待兩幀讓桌機完成首繪，再預留 800ms 才開始字母動畫。
     requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(play,800)));
+    // iOS 在首繪或從背景回到前景時可能暫停 animation frame，改用計時器備援。
+    if(mobileLaunch&&!mobileStartTimer)mobileStartTimer=setTimeout(play,1200);
   }
   window.addEventListener('ntpc-launch-auth-settled',event=>{
     authSettled=true;
@@ -6161,7 +6192,12 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
     maybeFinish();
   });
   skip.addEventListener('click',()=>{if(reached80&&root.classList.contains('ntpc-launch-waiting'))dismiss();});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
+  if(mobileLaunch){
+    // 遮罩與字樣已經存在，可先開始動畫，不必等整份大型 HTML 和外部模組解析。
+    if(!domReady)document.addEventListener('DOMContentLoaded',()=>{domReady=true;maybeFinish();},{once:true});
+    mobileWatchdog=setTimeout(()=>dismiss(true),20000);
+    schedule();
+  }else if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
 })();
 </script>
 
