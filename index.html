@@ -32460,23 +32460,40 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const DISCORD_URL='https://discord.gg/YvxhyC5MGs';
   const hasAutoLogin=(()=>{try{return !!(localStorage.getItem('ntpcrp_remembered_login_v149')||sessionStorage.getItem('ntpcrp_session'));}catch(_){return false;}})();
 
+  // 官網首次導向僅執行一次；開場動畫移除與計時器備援共用同一個狀態。
+  let defaultFlowHandled=false, defaultFlowObserver=null, defaultFlowTimer=0, defaultFlowFallback=0;
+  function cancelOfficialDefaultFlow(){
+    defaultFlowHandled=true;
+    defaultFlowObserver?.disconnect();
+    defaultFlowObserver=null;
+    clearTimeout(defaultFlowTimer);
+    clearTimeout(defaultFlowFallback);
+  }
   function openOfficial(){
+    // 側欄手動進入官網後，不再讓首次導向的計時器重新開啟官網。
+    cancelOfficialDefaultFlow();
     try{ if(typeof switchTab==='function') switchTab('home'); }catch(_){}
     try{ if(typeof window.ntpcOpenOfficialSite==='function') window.ntpcOpenOfficialSite(); }catch(_){}
   }
 
   function initOfficialDefaultFlow(){
-    if(hasAutoLogin) return;
-    const launch=document.getElementById('ntpc-launch');
-    if(!launch){ setTimeout(openOfficial,120); return; }
+    if(hasAutoLogin||defaultFlowHandled||defaultFlowObserver) return;
     const waitForRemoval=()=>{
-      if(!document.getElementById('ntpc-launch')){ setTimeout(openOfficial,120); return true; }
-      return false;
+      if(defaultFlowHandled||document.getElementById('ntpc-launch'))return;
+      // 先消耗首次導向，再排程；即使觀察器與備援同時觸發也不會重複。
+      cancelOfficialDefaultFlow();
+      defaultFlowTimer=setTimeout(()=>{
+        if(typeof currentUser!=='undefined'&&currentUser)return;
+        const official=document.getElementById('ntpc-about-site');
+        if(official&&!official.hidden)return;
+        openOfficial();
+      },120);
     };
-    if(waitForRemoval()) return;
-    const obs=new MutationObserver(()=>{ if(waitForRemoval()) obs.disconnect(); });
-    obs.observe(document.body,{childList:true,subtree:true});
-    setTimeout(()=>{ try{obs.disconnect();}catch(_){}; waitForRemoval(); },9000);
+    if(!document.getElementById('ntpc-launch')){waitForRemoval();return;}
+    defaultFlowObserver=new MutationObserver(waitForRemoval);
+    defaultFlowObserver.observe(document.body,{childList:true,subtree:true});
+    // 若動畫較久，保留觀察器，直到實際移除，而不是九秒後放棄導向。
+    defaultFlowFallback=setTimeout(waitForRemoval,9000);
   }
 
   function injectSidebarOfficialButton(){
