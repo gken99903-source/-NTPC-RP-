@@ -356,10 +356,14 @@ __                                                                              
           if(id)ntpcBotConsolePickPanel(id);
         }
         function ntpcBotConsoleLoadPanelById(){
+if(!ntpcMaintGuard('adminBot')){return;}
+
           const id=document.getElementById('ntpc-bot-panel-channel-id').value.trim();
           ntpcBotConsolePickPanel(id);
         }
         async function ntpcBotConsoleDeletePanel(kind,channelId){
+if(!ntpcMaintGuard('adminBot')){return;}
+
           if(!ntpcCanConfigureIntegrations(currentUser))return showToast('目前帳號無權限刪除面板','warning');
           if(ntpcBotConsoleActionBusy)return;
           if(!ntpcBotConsoleReady||Date.now()/1000-ntpcBotConsoleUpdatedAt>=600)return showToast('請先同步最新 Bot 資料，再刪除面板','warning');
@@ -432,7 +436,9 @@ __                                                                              
           document.getElementById('ntpc-bot-money-target-type').value=targetIsRole?'role_id':'target_id';
           document.getElementById('ntpc-bot-money-target').value=String(job.role_id||job.target_id||job.target||'');
         }
-        function ntpcBotConsoleLoadMoneyById(){ntpcBotConsolePickMoney(document.getElementById('ntpc-bot-money-edit-id').value.trim());}
+        function ntpcBotConsoleLoadMoneyById(){
+if(!ntpcMaintGuard('adminBot')){return;}
+ntpcBotConsolePickMoney(document.getElementById('ntpc-bot-money-edit-id').value.trim());}
         function ntpcBotConsoleRenderMoney(){
           const jobs=ntpcBotConsoleState?.money_jobs||[],q=(document.getElementById('ntpc-bot-money-search').value||'').trim().toLowerCase();
           const found=jobs.filter(j=>(String(j.id)+' '+String(j.kind)+' '+String(j.amount)+' '+String(j.target)+' '+String(j.cycle)).toLowerCase().includes(q));
@@ -716,6 +722,8 @@ __                                                                              
         function ntpcBotConsoleInvalid(message){showToast(message,'warning','設定檢查');return false;}
         function ntpcBotConsoleSnowflake(value){return /^\d{15,22}$/.test(String(value||''));}
         async function ntpcBotConsoleRefresh(promptForKey=true){
+if(!ntpcMaintGuard('adminBot')){return;}
+
           if(!ntpcCanConfigureIntegrations(currentUser))return;
           if(ntpcBotConsoleRefreshBusy)return;
           const status=document.getElementById('ntpc-bot-status');if(!status)return;
@@ -765,6 +773,8 @@ __                                                                              
           finally{ntpcBotConsoleRefreshBusy=false;}
         }
         async function ntpcBotConsoleSubmit(action){
+if(!ntpcMaintGuard('adminBot')){return;}
+
           if(!ntpcCanConfigureIntegrations(currentUser)){showToast('僅管理中心最高管理員可變更 Discord 服務。','warning','權限不足');return;}
           if(ntpcBotConsoleActionBusy)return;
           if(!ntpcBotConsoleReady||Date.now()/1000-ntpcBotConsoleUpdatedAt>=600){return ntpcBotConsoleInvalid('Bot 尚未同步，或資料超過 10 分鐘未更新；請先按「同步最新設定」確認 Bot 已連線。');}
@@ -7043,7 +7053,28 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
             <div class="flex flex-wrap gap-2"><button id="ntpc-dev-prune-preview" type="button" class="ntpc-dev-btn-secondary">預覽可刪除筆數</button><button id="ntpc-dev-prune-delete" type="button" disabled class="rounded-xl px-4 py-2 bg-rose-800 hover:bg-rose-700 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-trash-can mr-2"></i>確認永久刪除</button></div>
             <p id="ntpc-dev-prune-status" role="status" class="text-xs text-rose-200">尚未預覽；不會自動刪除任何文件。</p>
           </div>
-        </section>
+        <!-- 【分類 14｜開發者專區｜HTML】 維修開關及分類式資料清理 -->
+<div class="glass-panel rounded-2xl p-5 space-y-4">
+ <h3 class="text-lg font-bold text-amber-200"><i class="fa-solid fa-lock mr-2"></i>維修上鎖設定</h3>
+ <p class="text-sm text-slate-400">勾選即上鎖；僅原本指定的兩位開發者不受維修限制。儲存後同步到其他裝置。</p>
+ <div id="ntpc-maint-switches" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+ <div id="ntpc-maint-status" class="text-sm text-amber-200" role="status">等待雲端同步…</div>
+ <button id="ntpc-maint-save" type="button" disabled onclick="ntpcMaintSave()" class="px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 text-white text-sm disabled:opacity-50">儲存上鎖設定</button> <button type="button" onclick="void ntpcMaintenanceReady()" class="px-3 py-2 rounded-lg bg-slate-800 text-sm">重新讀取設定</button>
+</div>
+<div class="glass-panel rounded-2xl p-5 space-y-4" onchange="ntpcMaintCleanInvalidate()">
+ <h3 class="text-lg font-bold text-amber-200"><i class="fa-solid fa-database mr-2"></i>資料庫分類清理</h3>
+ <p class="text-sm text-slate-400">選擇業務類別、時間區間（台灣時間）、文件 ID 或全類別。永久刪除前需預覽、二次確認；不會連帶刪除關聯資料。帳號、登入憑證、系統設定、編號計數器與附件索引不提供通用清理。</p>
+ <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+ <label class="text-sm">資料類別<select id="ntpc-clean-category" class="w-full rounded-lg p-2 bg-slate-900 border border-slate-700"><option value="">請選擇</option></select></label>
+ <label class="text-sm">清理範圍<select id="ntpc-clean-mode" class="w-full rounded-lg p-2 bg-slate-900 border border-slate-700"><option value="range">指定時間區間</option><option value="id">指定文件 ID</option><option value="all">全部該類別（永久刪除）</option></select></label>
+ <label class="text-sm">起始日期<input id="ntpc-clean-from" type="date" class="w-full rounded-lg p-2 bg-slate-900 border border-slate-700"></label>
+ <label class="text-sm">結束日期（含當日）<input id="ntpc-clean-to" type="date" class="w-full rounded-lg p-2 bg-slate-900 border border-slate-700"></label>
+ <label class="text-sm md:col-span-2">文件 ID（僅指定 ID 時使用）<input id="ntpc-clean-id" type="text" class="w-full rounded-lg p-2 bg-slate-900 border border-slate-700"></label>
+ </div>
+ <p id="ntpc-clean-status" role="status" class="text-sm text-amber-200">請先預覽；尚未刪除任何資料。</p>
+ <div class="flex flex-wrap gap-2"><button type="button" onclick="ntpcMaintCleanPreview()" class="px-4 py-2 rounded-lg bg-slate-700 text-sm">預覽符合筆數</button><button id="ntpc-clean-delete" disabled type="button" onclick="ntpcMaintCleanDelete()" class="px-4 py-2 rounded-lg bg-red-900 text-red-200 text-sm disabled:opacity-40">永久刪除預覽資料</button></div>
+</div>
+</section>
         <!-- 【分類 15｜更新紀錄｜HTML】 網站更新紀錄主畫面；定位：tab-update-log --><section id="tab-update-log" class="hidden space-y-8">
             <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-7">
@@ -7826,7 +7857,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                         </div>
                         <!-- 【分類 09｜專生系統｜HTML】 教官報告檢視器；定位：ntpc-academy-report-viewer --><section id="ntpc-academy-report-viewer" class="hidden rounded-xl bg-slate-950 p-4 sm:p-5 space-y-4 border border-slate-700/70" aria-label="專生報告檢視">
                             <div class="flex justify-between items-start gap-3"><div class="min-w-0"><h5 id="ntpc-academy-report-title" class="font-semibold text-lg text-white break-words"></h5><p id="ntpc-academy-report-meta" class="mt-1 text-xs text-slate-400 break-words"></p></div><button type="button" class="shrink-0 rounded-lg border border-slate-600 px-3 py-1.5 text-sm hover:bg-slate-800" onclick="document.getElementById('ntpc-academy-report-viewer').classList.add('hidden')">關閉</button></div>
-                            <div id="ntpc-academy-report-rendered" class="max-h-[65vh] overflow-auto space-y-4 text-sm leading-relaxed" aria-live="polite"></div>
+                            <div id="ntpc-academy-report-rendered" class="max-h-[65vh] overflow-auto space-y-4 text-sm leading-relaxed" aria-live="polite"></div><button type="button" onclick="ntpcCopyReportForDiscord('academy')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"><i class="fa-solid fa-copy mr-1"></i>複製</button>
                         </section>
                     </div>
                 </div>
@@ -7932,14 +7963,18 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                 </div>
 
                 <!-- 【分類 08｜嘉蕭／民間｜HTML】 醫院掛號與結帳；定位：jx-sub-hospital --><section id="jx-sub-hospital" role="tabpanel" aria-labelledby="btn-jiaxiao-hospital" class="hidden rounded-2xl border border-teal-500/20 bg-slate-900 p-5 sm:p-7 space-y-4">
-                    <div class="flex flex-wrap justify-between items-center gap-3"><div><h3 class="text-xl font-bold text-white"><i class="fa-solid fa-hospital text-teal-400 mr-2"></i>嘉蕭醫院｜紀錄中心</h3><p class="text-sm text-slate-400 mt-1">四種獨立表單；按鈕才載入 Firestore 資料，線上掛號採獨立集合。</p></div><div class="flex flex-wrap items-center gap-2"><label class="relative block w-full sm:w-72"><span class="sr-only">搜尋醫院各分類紀錄</span><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i><input id="jx-hospital-search" type="search" oninput="jxHospitalApplySearch()" placeholder="搜尋患者、身分證、填報人、項目…" autocomplete="off" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></label><button type="button" onclick="openJiaxiaoHospitalModal()" class="rounded-xl bg-teal-700 hover:bg-teal-600 px-4 py-2.5 text-white font-medium">新增醫院紀錄</button></div></div>
+                    <div class="flex flex-wrap justify-between items-center gap-3"><div><h3 class="text-xl font-bold text-white"><i class="fa-solid fa-hospital text-teal-400 mr-2"></i>嘉蕭醫院｜紀錄中心</h3><p class="text-sm text-slate-400 mt-1">四種獨立表單；按鈕才載入 Firestore 資料，線上掛號採獨立集合。</p></div><div class="flex flex-wrap items-center gap-2"><label class="relative block w-full sm:w-72"><span class="sr-only">搜尋醫院各分類紀錄</span><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i><input id="jx-hospital-search" type="search" oninput="jxHospitalApplySearch()" placeholder="搜尋紀錄編號、患者、身分證、填報人、項目…" autocomplete="off" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></label><button type="button" onclick="openJiaxiaoHospitalModal()" class="rounded-xl bg-teal-700 hover:bg-teal-600 px-4 py-2.5 text-white font-medium">新增醫院紀錄</button></div></div>
 <!-- V151：嘉蕭醫院全部紀錄類型也必須先選日期區間或填報人，不可直接載入 150 筆 -->
                     <div class="rounded-xl border border-cyan-500/25 bg-slate-950/50 p-3 space-y-2" data-history-filter="jx-hospital">
                       <div class="flex flex-wrap gap-2 items-center">
                         <label for="history-jx-hospital-mode" class="text-sm font-semibold text-cyan-200">歷史醫院紀錄篩選（必填）</label>
                         <select id="history-jx-hospital-mode" onchange="ntpcHistoryToggle('jx-hospital')" class="min-w-[160px] rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white">
                           <option value="today" selected>今天（預設）</option><option value="dates">日期區間</option><option value="author">報告填寫人</option>
-                        </select>
+                        <option value="number">案件／紀錄編號</option></select>
+                        <!-- 嘉蕭｜完整編號精準查詢，不掃描歷史集合 -->
+                        <div id="history-jx-hospital-number-box" class="hidden flex flex-wrap items-center gap-2">
+                          <input id="history-jx-hospital-number" type="search" maxlength="160" autocomplete="off" oninput="ntpcHistoryNextButton('jx-hospital',false)" placeholder="輸入完整案件／紀錄編號" aria-label="完整案件／紀錄編號" class="rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white w-full sm:w-72">
+                        </div>
                         <div id="history-jx-hospital-dates" class="hidden flex flex-wrap items-center gap-2">
                           <label class="text-xs text-slate-300">開始 <input id="history-jx-hospital-from" type="date" onchange="ntpcHistoryNextButton('jx-hospital',false)" class="rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-sm text-white"></label>
                           <label class="text-xs text-slate-300">結束 <input id="history-jx-hospital-to" type="date" onchange="ntpcHistoryNextButton('jx-hospital',false)" class="rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-sm text-white"></label>
@@ -7949,7 +7984,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                           <input id="history-jx-hospital-author" oninput="ntpcHistoryNextButton('jx-hospital',false)" type="search" maxlength="100" autocomplete="off" placeholder="輸入完整帳號或 RP 名稱" class="rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white w-full sm:w-60">
                         </div>
                       </div>
-                      <p class="text-xs text-slate-400">先選查詢條件，再點下方病患就診／掛號／住院／收據等分類。Firestore 先篩選、每批最多 25 筆；月營收統計仍按月份獨立查詢。</p>
+                      <p class="text-xs text-slate-400">先選查詢條件（含完整紀錄編號），再點下方病患就診／掛號／住院／收據等分類。Firestore 先篩選、每批最多 25 筆；月營收統計仍按月份獨立查詢。</p>
                     </div>
                     <div class="flex flex-wrap gap-2" id="jx-hospital-record-tabs">
                       <button type="button" onclick="jxHospitalLoad('visit')" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2">病患就診紀錄</button>
@@ -7978,14 +8013,18 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
 
                 <!-- 【分類 08｜嘉蕭／民間｜HTML】 醫療案件；定位：jx-sub-medical --><section id="jx-sub-medical" role="tabpanel" aria-labelledby="btn-jiaxiao-medical" class="space-y-4">
                     <div id="jiaxiao-reports" class="bg-slate-900 border border-teal-500/20 rounded-2xl p-4 sm:p-6 space-y-4">
-                        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3"><div><h3 class="text-lg font-bold text-white"><i class="fa-solid fa-truck-medical text-teal-400 mr-2"></i>嘉蕭 EMS 救護歷史報告</h3><p class="text-xs text-slate-400 mt-1">EMS 派遣、傷病患、現場、處置、出勤與費用皆在原表單填寫。</p></div><div class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto"><label class="relative grow lg:w-72"><span class="sr-only">搜尋救護紀錄</span><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input id="jx-medical-search" type="search" oninput="renderJXReports()" placeholder="搜尋患者／填寫人 RP 名" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></label><button type="button" onclick="openJXReport('medical')" class="jx-member-create-btn rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2 text-sm text-white font-semibold whitespace-nowrap">填寫 EMS 救護報告</button></div></div>
+                        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3"><div><h3 class="text-lg font-bold text-white"><i class="fa-solid fa-truck-medical text-teal-400 mr-2"></i>嘉蕭 EMS 救護歷史報告</h3><p class="text-xs text-slate-400 mt-1">EMS 派遣、傷病患、現場、處置、出勤與費用皆在原表單填寫。</p></div><div class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto"><label class="relative grow lg:w-72"><span class="sr-only">搜尋救護紀錄</span><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input id="jx-medical-search" type="search" oninput="renderJXReports()" placeholder="搜尋案件編號／患者／填寫人" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></label><button type="button" onclick="openJXReport('medical')" class="jx-member-create-btn rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2 text-sm text-white font-semibold whitespace-nowrap">填寫 EMS 救護報告</button></div></div>
                         <!-- V150：歷史報告先篩選再讀取，避免整個集合讀取 -->
                     <div class="rounded-xl border border-cyan-500/25 bg-slate-950/50 p-3 space-y-2" data-history-filter="jx-medical">
                       <div class="flex flex-wrap gap-2 items-center">
                         <label for="history-jx-medical-mode" class="text-sm text-cyan-200 font-semibold">先選擇查詢條件</label>
                         <select id="history-jx-medical-mode" onchange="ntpcHistoryToggle('jx-medical')" class="min-w-[160px] rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white">
                           <option value="today" selected>今天（預設）</option><option value="dates">日期區間</option><option value="author">報告填寫人</option>
-                        </select>
+                        <option value="number">案件／紀錄編號</option></select>
+                        <!-- 嘉蕭｜完整編號精準查詢，不掃描歷史集合 -->
+                        <div id="history-jx-medical-number-box" class="hidden flex flex-wrap items-center gap-2">
+                          <input id="history-jx-medical-number" type="search" maxlength="160" autocomplete="off" oninput="ntpcHistoryNextButton('jx-medical',false)" placeholder="輸入完整案件／紀錄編號" aria-label="完整案件／紀錄編號" class="rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white w-full sm:w-72">
+                        </div>
                         <div id="history-jx-medical-dates" class="hidden flex flex-wrap items-center gap-2">
                           <label class="text-xs text-slate-300">開始 <input id="history-jx-medical-from" onchange="ntpcHistoryNextButton('jx-medical',false)" type="date" class="rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-sm text-white"></label>
                           <label class="text-xs text-slate-300">結束 <input id="history-jx-medical-to" onchange="ntpcHistoryNextButton('jx-medical',false)" type="date" class="rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-sm text-white"></label>
@@ -7995,7 +8034,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                           <input id="history-jx-medical-author" oninput="ntpcHistoryNextButton('jx-medical',false)" type="search" maxlength="100" autocomplete="off" placeholder="輸入完整帳號或 RP 名稱" class="rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white w-full sm:w-60">
                         </div>
                       </div>
-                      <p class="text-xs text-slate-400">預設只載入台灣時間當日報告；查詢其他日期請切換「日期區間／填寫人」。由 Firestore 伺服端篩選，每批最多 25 筆；列表搜尋只篩選已載入資料。</p>
+                      <p class="text-xs text-slate-400">預設只載入台灣時間當日報告；查詢其他日期請切換「日期區間／填寫人」。也可切換「案件／紀錄編號」直接查詢舊案。由 Firestore 伺服端篩選，每批最多 25 筆；列表搜尋只篩選已載入資料。</p>
                     </div>
                         <button type="button" onclick="loadJXReports('medical')" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-teal-300 hover:bg-slate-700"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>依條件查詢 EMS 紀錄</button>
                         <button type="button" id="history-jx-medical-next" onclick="loadJXReports('medical',true)" class="hidden rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-sm text-cyan-200">載入下一批（最多 25 筆）</button>
@@ -8006,14 +8045,18 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                 </section>
                 <!-- 【分類 08｜嘉蕭／民間｜HTML】 禮儀案件；定位：jx-sub-funeral --><section id="jx-sub-funeral" role="tabpanel" aria-labelledby="btn-jiaxiao-funeral" class="hidden space-y-4">
                     <div class="bg-slate-900 border border-indigo-500/20 rounded-2xl p-4 sm:p-6 space-y-4">
-                        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3"><div><h3 class="text-lg font-bold text-white"><i class="fa-solid fa-file-medical text-indigo-400 mr-2"></i>嘉蕭生命禮儀案件報告</h3><p class="text-xs text-slate-400 mt-1">依日期新到舊排列，可用往生者姓名或填寫人 RP 名稱搜尋。</p></div><div class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto"><label class="relative grow lg:w-72"><span class="sr-only">搜尋生命禮儀紀錄</span><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input id="jx-funeral-search" type="search" oninput="renderJXReports()" placeholder="搜尋往生者／填寫人 RP 名" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></label><button type="button" onclick="openJXReport('funeral')" class="jx-member-create-btn rounded-xl bg-indigo-700 hover:bg-indigo-600 px-4 py-2 text-sm text-white font-semibold whitespace-nowrap">填寫生命禮儀報告</button></div></div>
+                        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3"><div><h3 class="text-lg font-bold text-white"><i class="fa-solid fa-file-medical text-indigo-400 mr-2"></i>嘉蕭生命禮儀案件報告</h3><p class="text-xs text-slate-400 mt-1">依日期新到舊排列，可用案件編號、往生者姓名或填寫人 RP 名稱搜尋。</p></div><div class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto"><label class="relative grow lg:w-72"><span class="sr-only">搜尋生命禮儀紀錄</span><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input id="jx-funeral-search" type="search" oninput="renderJXReports()" placeholder="搜尋案件編號／往生者／填寫人" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></label><button type="button" onclick="openJXReport('funeral')" class="jx-member-create-btn rounded-xl bg-indigo-700 hover:bg-indigo-600 px-4 py-2 text-sm text-white font-semibold whitespace-nowrap">填寫生命禮儀報告</button></div></div>
                         <!-- V150：歷史報告先篩選再讀取，避免整個集合讀取 -->
                     <div class="rounded-xl border border-cyan-500/25 bg-slate-950/50 p-3 space-y-2" data-history-filter="jx-funeral">
                       <div class="flex flex-wrap gap-2 items-center">
                         <label for="history-jx-funeral-mode" class="text-sm text-cyan-200 font-semibold">先選擇查詢條件</label>
                         <select id="history-jx-funeral-mode" onchange="ntpcHistoryToggle('jx-funeral')" class="min-w-[160px] rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white">
                           <option value="today" selected>今天（預設）</option><option value="dates">日期區間</option><option value="author">報告填寫人</option>
-                        </select>
+                        <option value="number">案件／紀錄編號</option></select>
+                        <!-- 嘉蕭｜完整編號精準查詢，不掃描歷史集合 -->
+                        <div id="history-jx-funeral-number-box" class="hidden flex flex-wrap items-center gap-2">
+                          <input id="history-jx-funeral-number" type="search" maxlength="160" autocomplete="off" oninput="ntpcHistoryNextButton('jx-funeral',false)" placeholder="輸入完整案件／紀錄編號" aria-label="完整案件／紀錄編號" class="rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white w-full sm:w-72">
+                        </div>
                         <div id="history-jx-funeral-dates" class="hidden flex flex-wrap items-center gap-2">
                           <label class="text-xs text-slate-300">開始 <input id="history-jx-funeral-from" onchange="ntpcHistoryNextButton('jx-funeral',false)" type="date" class="rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-sm text-white"></label>
                           <label class="text-xs text-slate-300">結束 <input id="history-jx-funeral-to" onchange="ntpcHistoryNextButton('jx-funeral',false)" type="date" class="rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-sm text-white"></label>
@@ -8023,7 +8066,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                           <input id="history-jx-funeral-author" oninput="ntpcHistoryNextButton('jx-funeral',false)" type="search" maxlength="100" autocomplete="off" placeholder="輸入完整帳號或 RP 名稱" class="rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white w-full sm:w-60">
                         </div>
                       </div>
-                      <p class="text-xs text-slate-400">預設只載入台灣時間當日報告；查詢其他日期請切換「日期區間／填寫人」。由 Firestore 伺服端篩選，每批最多 25 筆；列表搜尋只篩選已載入資料。</p>
+                      <p class="text-xs text-slate-400">預設只載入台灣時間當日報告；查詢其他日期請切換「日期區間／填寫人」。也可切換「案件／紀錄編號」直接查詢舊案。由 Firestore 伺服端篩選，每批最多 25 筆；列表搜尋只篩選已載入資料。</p>
                     </div>
                         <button type="button" onclick="loadJXReports('funeral')" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-indigo-300 hover:bg-slate-700"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>依條件查詢禮儀紀錄</button>
                         <button type="button" id="history-jx-funeral-next" onclick="loadJXReports('funeral',true)" class="hidden rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-sm text-cyan-200">載入下一批（最多 25 筆）</button>
@@ -8034,7 +8077,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                     <div class="bg-slate-900 border border-amber-500/20 rounded-2xl p-4 sm:p-6 space-y-4">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h3 class="text-lg font-bold text-white"><i class="fa-solid fa-stamp text-amber-300 mr-2"></i>嘉蕭集團｜報告送審與高層審核</h3><p class="text-xs text-slate-400 mt-1">嘉蕭成員可查看自己送出的待審案件；高層與最高管理員可審核全部案件。</p></div><label class="relative block w-full sm:w-72"><span class="sr-only">搜尋送審與高層審核</span><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i><input id="jx-review-search" type="search" oninput="renderJXReports()" placeholder="搜尋病患、填報人、案件編號…" autocomplete="off" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></label></div>
                         <label class="flex flex-wrap items-center gap-2 text-xs text-cyan-200">退件歷史日期（預設今日）<input type="date" id="ntpc-jx-review-date" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white"></label>
-                        <button type="button" onclick="loadJXReports('review')" id="jx-review-load-btn" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-amber-300 hover:bg-slate-700"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>載入／重新整理待審報告</button>
+                        <button type="button" onclick="loadJXReports('review')" id="jx-review-load-btn" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-amber-300 hover:bg-slate-700"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>載入／重新整理待審報告</button><button type="button" id="jx-review-number-btn" onclick="jxFindReviewByNumber()" class="rounded-lg border border-teal-500/40 bg-slate-800 px-4 py-2 text-sm text-teal-200"><i class="fa-solid fa-magnifying-glass mr-1"></i>依完整案件編號查詢</button><p class="text-xs text-slate-400">在上方搜尋框輸入完整編號後按此按鈕，可查詢不同日期的待審／退件案件；一般成員僅查詢本人紀錄。</p><p id="jx-review-number-status" class="text-xs text-slate-400" aria-live="polite"></p>
                         <div id="jx-review-section" class="space-y-2"><h4 class="font-semibold text-amber-300">待審核案件（高層專用）</h4><div id="jx-pending-list" class="grid grid-cols-1 gap-3 text-sm text-slate-400">尚未載入</div></div>
                         <section id="jx-rejected-section" class="space-y-3 border-t border-slate-700/70 pt-4"><div class="flex flex-wrap justify-between gap-2 items-center"><div><h4 class="font-semibold text-rose-300"><i class="fa-solid fa-box-archive mr-2"></i>退件未補（高層專用）</h4><p class="text-xs text-slate-500 mt-1">僅保留尚未補件的退件案件，可檢視或更改審核狀態；不額外提醒。</p></div><span id="jx-rejected-count" class="rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-300 px-3 py-1 text-xs">退件 0 件</span></div><div id="jx-rejected-list" class="grid grid-cols-1 gap-3 text-sm text-slate-400">尚未載入</div></section>
                         <div id="jx-own-pending-section" class="space-y-2"><h4 class="font-semibold text-cyan-300">我送出的待審案件</h4><div id="jx-own-pending-list" class="grid grid-cols-1 gap-3 text-sm text-slate-400">尚未載入</div></div>
@@ -9280,7 +9323,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
 <button type="button" id="submit-ems-report-btn" class="w-full bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl">提交 EMS 救護出勤報告</button></div>
       </div>
     </div>
-    <!-- 【分類 07｜消防系統｜HTML】 EMS 詳情預覽；定位：modal-ems-detail --><div id="modal-ems-detail" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4"><div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl max-h-[92vh] overflow-y-auto"><div class="flex justify-between items-center"><h3 id="ems-detail-title" class="text-xl font-bold text-white">EMS救護出勤報告</h3><button class="close-modal-btn text-slate-400 hover:text-white p-2" data-modal="modal-ems-detail"><i class="fa-solid fa-xmark"></i></button></div><span id="ems-detail-id" class="text-xs text-rose-400 font-mono"></span><div id="ems-detail-fields" class="space-y-4 mt-4"></div><div id="ems-detail-treatment-wrap" class="mt-4"><div class="text-xs text-slate-400 mb-2">舊版給予處置</div><div id="ems-detail-treatment" class="bg-slate-950 border border-slate-800 rounded-xl p-4 whitespace-pre-wrap text-sm text-slate-200"></div></div><div class="mt-4"><div class="text-xs text-slate-400 mb-2">高層批示</div><div id="ems-remark-history" class="space-y-2"></div><div id="ems-detail-review-meta" class="hidden mb-3"></div><div id="ems-detail-action-bar" class="flex flex-wrap gap-2 pt-2"></div></div></div></div>
+    <!-- 【分類 07｜消防系統｜HTML】 EMS 詳情預覽；定位：modal-ems-detail --><div id="modal-ems-detail" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4"><div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl max-h-[92vh] overflow-y-auto"><div class="flex justify-between items-center"><h3 id="ems-detail-title" class="text-xl font-bold text-white">EMS救護出勤報告</h3><button class="close-modal-btn text-slate-400 hover:text-white p-2" data-modal="modal-ems-detail"><i class="fa-solid fa-xmark"></i></button></div><span id="ems-detail-id" class="text-xs text-rose-400 font-mono"></span><div id="ems-detail-fields" class="space-y-4 mt-4"></div><div id="ems-detail-treatment-wrap" class="mt-4"><div class="text-xs text-slate-400 mb-2">舊版給予處置</div><div id="ems-detail-treatment" class="bg-slate-950 border border-slate-800 rounded-xl p-4 whitespace-pre-wrap text-sm text-slate-200"></div></div><div class="mt-4"><div class="text-xs text-slate-400 mb-2">高層批示</div><div id="ems-remark-history" class="space-y-2"></div><div id="ems-detail-review-meta" class="hidden mb-3"></div><div class="flex flex-wrap items-center gap-2 pt-2"><div id="ems-detail-action-bar" class="flex flex-wrap gap-2"></div><button type="button" onclick="ntpcCopyReportForDiscord('ems')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"><i class="fa-solid fa-copy mr-1"></i>複製</button></div></div></div></div>
 
     <!-- 警務文件分類：進入表單後需按返回才能改選類別 -->
     <!-- 【分類 06｜警察系統｜HTML】 警務文件種類選擇；定位：modal-police-document-choice --><div id="modal-police-document-choice" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="police-document-choice-title">
@@ -9528,7 +9571,7 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                     <p id="detail-remark" class="text-xs text-slate-300">尚未有長官批示。</p>
                 </div>
                 <div class="mt-5 pt-4 border-t border-slate-800"><div class="text-sm font-bold text-blue-300 mb-2"><i class="fa-solid fa-clock-rotate-left mr-2"></i>案件更改紀錄</div><div id="detail-edit-history" class="space-y-2 max-h-72 overflow-y-auto"></div></div>
-                <div id="detail-review-meta" class="hidden mb-3"></div><div id="detail-action-bar" class="flex flex-wrap gap-2 pt-2"></div>
+                <div id="detail-review-meta" class="hidden mb-3"></div><div class="flex flex-wrap items-center gap-2 pt-2"><div id="detail-action-bar" class="flex flex-wrap gap-2"></div><button type="button" onclick="ntpcCopyReportForDiscord('report')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"><i class="fa-solid fa-copy mr-1"></i>複製</button></div>
             </div>
         </div>
     </div>
@@ -9853,6 +9896,24 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
       </div>
     </div>
     <!-- 【分類 01｜共用基礎｜JS】 主要程式：初始化原序、下方 919 個具名函式依類別排列；定位：主要程式 -->
+<!-- 【分類 14｜開發者專區｜CSS / HTML】 金色維修提示與復原入口 -->
+<style id="ntpc-maint-style">
+.ntpc-maint-note{display:none;min-height:180px;padding:24px;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:#d6b06a;text-align:center;font-weight:600;border:1px solid #d6b06a40;border-radius:16px;background:#141416}
+[data-ntpc-maint-locked]{display:none!important}
+[data-ntpc-maint-locked]:not(.hidden):not([hidden])+.ntpc-maint-note{display:flex}
+#ntpc-maint-global,#ntpc-maint-feature{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#101012;color:#d6b06a;padding:20px;text-align:center}
+#ntpc-maint-global[hidden],#ntpc-maint-feature[hidden],#ntpc-maint-global [hidden]{display:none!important}
+#ntpc-maint-feature{z-index:2147483003;background:#000b}
+.ntpc-maint-card{max-width:100%;width:420px;padding:30px 20px;border:1px solid #d6b06a50;border-radius:18px;background:#161618;display:flex;flex-direction:column;align-items:center;gap:18px;color:#d6b06a;font-weight:600}
+.ntpc-maint-card button{border:1px solid #d6b06a55;border-radius:10px;padding:8px 14px;color:#d6b06a;background:#22201c;cursor:pointer}
+#ntpc-maint-icon{border:0;background:none;padding:8px;touch-action:manipulation;user-select:none}
+#ntpc-maint-icon:disabled{cursor:default}
+body.ntpc-maint-recovery #modal-login{z-index:2147483001!important}
+body.ntpc-maint-recovery #site-agreement-modal,body.ntpc-maint-recovery #app-confirm-overlay{z-index:2147483002!important}
+body.ntpc-maint-recovery #toast-container{z-index:2147483004!important}
+</style>
+<div id="ntpc-maint-global" hidden role="dialog" aria-modal="true" aria-label="維修中"><div class="ntpc-maint-card"><button id="ntpc-maint-icon" aria-label="維修警告" type="button" onclick="ntpcMaintTap()"></button><div id="ntpc-maint-global-text"></div><button id="ntpc-maint-return" hidden type="button" onclick="window.ntpcCloseOfficialSite?.()">返回勤務中心</button><button id="ntpc-maint-login-recovery" hidden type="button" onclick="ntpcMaintRecovery()">開發者登入</button><button id="ntpc-maint-login-cancel" hidden type="button" onclick="document.getElementById('modal-login').classList.add('hidden')">返回</button></div></div>
+<div id="ntpc-maint-feature" hidden role="dialog" aria-modal="true" aria-label="功能維修中"><div class="ntpc-maint-card"><div id="ntpc-maint-feature-content" style="display:flex;flex-direction:column;align-items:center;gap:14px"></div><button type="button" onclick="document.getElementById('ntpc-maint-feature').hidden=true">返回</button></div></div>
 <script>
 /* 【分類 00｜初始化／事件與狀態】
    功能：保留原始執行順序的全域變數、常數、資料模板及事件註冊。
@@ -12338,6 +12399,8 @@ async function ntpcPrepareReportNumber(dept, requestEpoch){
 
 /* 函式：openReportModal */
 function openReportModal(dept) {
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;ntpcMaintModal('modal-report',ntpcMaintDept(dept,'Reports'));
+
             const academyMode = !!academyExamSession && academyExamSession.type === dept;
             if (!currentUser && !academyMode) {
                 showToast('請先登入系統。', 'warning', '需要登入');
@@ -12468,6 +12531,8 @@ async function renumberDailyCaseReports(dateKey, dept) {
 
 /* 函式：submitReport */
 async function submitReport() {
+if(!ntpcMaintGuard(academyExamSession?.type===currentActiveDepartmentForReport?'academy':ntpcMaintDept(currentActiveDepartmentForReport,'Reports')))return;
+
             if (window.__ntpcReportSubmitting) { showToast('案件正在送出，請勿重複點擊。','warning','請稍候'); return; }
             window.__ntpcReportSubmitting = true;
             try {
@@ -12657,6 +12722,8 @@ function canEditReviewStatus(dept){
 
 /* 函式：openEditReviewStatus */
 function openEditReviewStatus(dept, caseId, currentStatus='pending'){
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Review'),ntpcMaintDept(dept,'Reports')))return;ntpcMaintModal('modal-edit-review-status',ntpcMaintDept(dept,'Review'),ntpcMaintDept(dept,'Reports'));
+
             if(!canEditReviewStatus(dept)){showToast('只有該單位高層與管理中心可以編輯審核狀況。','warning','權限不足');return;}
             const id=String(caseId||'');
             const lists=dept==='police'?[appData.policeReports,appData.policePendingReports]:dept==='fire'?[appData.fireReports,appData.firePendingReports]:[appData.emsReports,appData.emsPendingReports];
@@ -12691,6 +12758,8 @@ async function resolveReportDocId(collectionName, record, key){
 
 /* 函式：saveEditedReviewStatus */
 async function saveEditedReviewStatus(){
+if(!ntpcMaintGuard(ntpcMaintDept(document.getElementById('edit-review-status-dept').value,'Review'),ntpcMaintDept(document.getElementById('edit-review-status-dept').value,'Reports')))return;
+
             const id=String(document.getElementById('edit-review-status-case-id').value||''), dept=document.getElementById('edit-review-status-dept').value||'police', status=document.getElementById('edit-review-status-value').value||'pending', reason=document.getElementById('edit-review-status-reason').value.trim();
             if(!canEditReviewStatus(dept)){showToast('權限不足。','warning','權限不足');return;}
             if(!id){showToast('找不到案件編號。','error','資料錯誤');return;}
@@ -12785,8 +12854,117 @@ function ntpcV22AccountWithRpHtml(account,label){
             ntpcPoliceReviewFillRpNames(document);
         }
 
+/* 【分類 01｜共用基礎｜JS】 報告複製（Discord Markdown）
+   只擷取使用者目前可見的報告內容，保留章節、欄位、已勾選選項及證據連結。
+   不讀取新資料、不發送 Discord 訊息、不複製控制按鈕或隱藏的其他案件。 */
+function ntpcDiscordReportText(kind){
+    const get=id=>document.getElementById(id);
+    const roots={report:'modal-report-detail',ems:'modal-ems-detail',jx:'modal-jx-view',academy:'ntpc-academy-report-viewer'};
+    const root=get(roots[kind]);
+    if(!root||root.classList.contains('hidden'))return '';
+    const visible=el=>!!el&&!el.hidden&&!el.classList.contains('hidden')&&!el.classList.contains('sr-only')&&el.style.display!=='none'&&el.getAttribute('aria-hidden')!=='true';
+    const clean=v=>String(v??'').replace(/\r\n?/g,'\n').split(/(https?:\/\/[^\s<>]+)/gi).map((part,i)=>i%2?'<'+part+'>':part.replace(/@(?=everyone\b|here\b|[!&]?\d)/gi,'@\u200b').replace(/([\\*_~`|])/g,'\\$1').replace(/(^|\n)([>#-])(?=\s)/g,'$1\\$2')).join('').trim();
+    const lines=[];
+    const push=v=>{if(v)lines.push(v);};
+    const heading=v=>{v=clean(v);if(v)push('\n## '+v);};
+    const field=(k,v)=>{const name=clean(k),value=clean(v);if(name)push('**'+name.replace(/[：:]$/,'')+'：** '+(value||'—'));else if(value)push(value);};
+    const skip=el=>!visible(el)||el.matches('button,script,style,template,svg,img,i,[data-no-report-copy],input[type=hidden]');
+    // 以目前實際顯示的值為準，避免 checked/selected 或多行文字遺失。
+    function inline(el){
+        if(!el)return '';
+        if(el.nodeType===3)return el.nodeValue||'';
+        if(el.nodeType!==1||skip(el))return '';
+        if(el.matches('input,textarea,select')){
+            if(el.matches('input[type=checkbox],input[type=radio]'))return el.checked?(el.value==='on'?'✓':el.value):'';
+            return el.value||'';
+        }
+        if(el.tagName==='A'){
+            const url=el.getAttribute('href')||'';
+            if(/^https?:\/\//i.test(url))return url;
+        }
+        if(el.tagName==='BR')return '\n';
+        return Array.from(el.childNodes).map(inline).filter(Boolean).join(el.classList.contains('flex')?' ':'');
+    }
+    function walk(el){
+        if(!el||el.nodeType!==1||skip(el))return;
+        if(el.matches('h1,h2,h3,h4,h5,h6,.ntpc-interview-section')){heading(inline(el));return;}
+        const ch=Array.from(el.children).filter(x=>!skip(x));
+        if(el.tagName==='LABEL'){
+            const controls=Array.from(el.querySelectorAll('input:not([type=hidden]),select,textarea')).filter(c=>!c.closest('.hidden'));
+            if(controls.length===1){
+                const c=controls[0];
+                const label=Array.from(el.childNodes).filter(n=>n!==c&&!(n.nodeType===1&&n.contains(c))).map(inline).join(' ').trim();
+                if(c.matches('input[type=checkbox],input[type=radio]')){
+                    if(c.checked)push('- '+clean(label||c.value||'已勾選'));
+                }else field(label||c.getAttribute('aria-label')||c.name,c.value);
+                return;
+            }
+        }
+        if(el.matches('input,select,textarea')){
+            if(el.matches('input[type=checkbox],input[type=radio]')){if(el.checked)push('- '+clean(el.value==='on'?'已勾選':el.value));}
+            else field(el.getAttribute('aria-label')||el.labels?.[0]?.textContent||el.name,el.value);
+            return;
+        }
+        if(ch.length===2&&((ch[0].tagName==='DT'&&ch[1].tagName==='DD')||(ch[0].matches('span.text-xs,span.text-\\[11px\\],p.text-xs')&&ch[1].matches('span,div,p,strong')))){
+            field(inline(ch[0]),inline(ch[1]));return;
+        }
+        if(ch.length===2&&ch[0].tagName==='SPAN'&&ch[1].tagName==='STRONG'){field(inline(ch[0]),inline(ch[1]));return;}
+        if(el.matches('dt')){push('**'+clean(inline(el))+'：**');return;}
+        if(!ch.length||el.matches('p,dd,pre,a')||ch.every(x=>x.matches('span,strong,b,em,a,br'))){push(clean(inline(el)));return;}
+        for(const child of el.childNodes){
+            if(child.nodeType===3){push(clean(child.nodeValue));}
+            else walk(child);
+        }
+    }
+    function shown(id){const el=get(id);return el&&visible(el)&&!el.closest('.hidden')?el:null;}
+    function part(id,label){const el=shown(id);if(el){if(label)heading(label);walk(el);}}
+    if(kind==='report'){
+        push('# '+clean(get('detail-title')?.textContent||'案件報告'));
+        field('案件編號',get('detail-case-badge')?.textContent);
+        part('detail-meta-grid','案件資料');part('detail-interview-display');
+        part('detail-content','完整案件敘述與處理過程');part('detail-video-wrapper');
+        part('detail-remark-wrapper');part('detail-edit-history','案件更改紀錄');part('detail-review-meta','審核資訊');
+    }else if(kind==='ems'){
+        push('# '+clean(get('ems-detail-title')?.textContent||'EMS 救護出勤報告'));
+        field('案件編號',get('ems-detail-id')?.textContent);
+        part('ems-detail-fields');part('ems-detail-treatment-wrap');part('ems-remark-history','高層批示');part('ems-detail-review-meta','審核資訊');
+    }else if(kind==='jx'){
+        push('# 嘉蕭集團｜報告明細');part('jx-view-content');
+    }else if(kind==='academy'){
+        push('# '+clean(get('ntpc-academy-report-title')?.textContent||'專生案件報告'));
+        push(clean(get('ntpc-academy-report-meta')?.textContent));part('ntpc-academy-report-rendered');
+    }
+    return lines.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+async function ntpcCopyReportForDiscord(kind){
+    const text=ntpcDiscordReportText(kind);
+    if(!text){showToast('沒有可複製的報告內容。','warning');return;}
+    let copied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}}catch(_){}
+    if(!copied){
+        const textarea=document.createElement('textarea');textarea.value=text;textarea.readOnly=true;
+        textarea.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;';
+        const focus=document.activeElement;document.body.appendChild(textarea);
+        try{textarea.focus();textarea.select();textarea.setSelectionRange(0,text.length);copied=document.execCommand('copy');}catch(_){}
+        finally{textarea.remove();focus?.focus?.();}
+    }
+    if(!copied){
+        // 瀏覽器拒絕剪貼簿時，仍可手動全選複製，不宣稱成功。
+        const overlay=document.createElement('div');overlay.className='fixed inset-0 z-[120] bg-slate-950/85 flex items-center justify-center p-4';
+        const panel=document.createElement('div');panel.className='w-full max-w-xl bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3';
+        const title=document.createElement('h3');title.className='font-bold text-white';title.textContent='請手動複製報告內容';
+        const area=document.createElement('textarea');area.value=text;area.readOnly=true;area.className='w-full h-64 rounded-xl bg-slate-950 text-white p-3';
+        const close=document.createElement('button');close.type='button';close.className='rounded-lg bg-slate-700 px-4 py-2 text-white';close.textContent='關閉';close.onclick=()=>overlay.remove();
+        panel.append(title,area,close);overlay.append(panel);document.body.append(overlay);area.focus();area.select();area.setSelectionRange(0,text.length);
+        return;
+    }
+    showToast(text.length>2000?'已複製完整報告；內容較長，貼到 Discord 時可能需要分段傳送。':'已複製報告內容，可直接貼到 Discord。','success','複製成功');
+}
+
 /* 函式：viewReportDetailFromObject */
 function viewReportDetailFromObject(dept,r,isPending=false){
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;if(isPending&&!ntpcMaintGuard(ntpcMaintDept(dept,'Review')))return;ntpcMaintModal('modal-report-detail',ntpcMaintDept(dept,'Reports'),isPending?ntpcMaintDept(dept,'Review'):'');
+
             ntpcResetInterviewDetail();
             document.getElementById('detail-case-badge').textContent=r.caseId||'--'; document.getElementById('detail-title').textContent=r.title||'未命名案件'; ntpcPoliceReportDetailRpName(r); ntpcSetReportDetailAvatar(r); const reg=document.getElementById('detail-registered-account'); if(reg){reg.textContent=getRegisteredAccount(r);ntpcAvatarPrependToElement(reg,getRegisteredAccount(r));} document.getElementById('detail-suspect-name').textContent=r.suspectName||'--'; document.getElementById('detail-suspect-id').textContent=r.suspectId||'--'; document.getElementById('detail-suspect-vehicle').textContent=r.suspectVehicle||'--'; document.getElementById('detail-suspect-name-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-suspect-id-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-suspect-vehicle-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-police-extra-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-postal-code').textContent=r.postalCode||'未填'; document.getElementById('detail-command').textContent=r.command||'未填'; document.getElementById('detail-support-units').textContent=(r.supportUnits||[]).join('、')||'無'; const jailSummary=document.getElementById('detail-jail-summary');if(jailSummary){jailSummary.classList.toggle('hidden',dept!=='police');jailSummary.innerHTML=dept==='police'?`<div class="text-xs text-slate-400">所犯罪名／違反條例</div><div class="text-sm text-rose-200 mt-1 whitespace-pre-wrap">${escapeHtml((r.violations||[]).join('、')||'未選擇')}</div><div class="text-sm font-semibold text-amber-300 mt-2">總監獄時間：${formatJailMinutes(r.jailMinutes)}${r.organizedCrime?'（組織犯罪加重⅓）':''}</div><div class="text-sm font-semibold text-emerald-300 mt-2">${formatReducedPoliceJailNote(r.jailMinutes)}</div>`:'';} document.getElementById('detail-time').textContent=r.time||formatDateTime(r.timestamp); document.getElementById('detail-content').textContent=r.content||''; const rr=getReportRemarks(r),dh=document.getElementById('detail-remark'); dh.innerHTML=rr.length?rr.map(x=>`<div class="mb-3"><span class="text-amber-400 font-semibold">${ntpcAvatarIdentityHtml(x.authorAccount,x.authorName||'長官')}</span><span class="text-slate-500 ml-2">${x.time||formatDateTime(x.timestamp)}</span><div class="mt-1 text-slate-300 whitespace-pre-wrap">${x.text||''}</div></div>`).join(''):'尚未有長官批示。'; const links=getReportVideoLinks(r).map(safeHttpUrl).filter(Boolean),vw=document.getElementById('detail-video-wrapper'),vb=document.getElementById('detail-video-links'); if(links.length){vw.classList.remove('hidden');vb.innerHTML=links.map((url,i)=>`<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-400 hover:underline">影片 ${i+1}</a>`).join('');}else{vw.classList.add('hidden');vb.innerHTML='';} const bar=document.getElementById('detail-action-bar'); if(bar){const reviewAllowed=dept==='fire'?canReviewFireReports():canReviewPoliceReports();bar.innerHTML=isPending&&r.reviewStatus==='pending'&&reviewAllowed?`<button type="button" onclick="${dept==='fire'?`approveFirePendingReport('${r.caseId}')`:`approvePolicePendingReport('${r.caseId}')`}" class="px-3 py-2 bg-emerald-600/20 text-emerald-400 rounded-lg text-xs">審核完畢並送出</button><button type="button" onclick="${dept==='fire'?`openRejectFirePending('${r.caseId}')`:`openRejectPolicePending('${r.caseId}')`};closeModal('modal-report-detail')" class="px-3 py-2 bg-red-600/20 text-red-400 rounded-lg text-xs">退件</button>`:'';} ntpcShowReviewMetaInReportDetail(r);document.getElementById('modal-report-detail').classList.remove('hidden');
         }
@@ -12867,6 +13045,8 @@ function ntpcShowReviewMetaInReportDetail(r){
 
 /* 函式：viewReportDetail */
 function viewReportDetail(dept, caseId) {
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;
+
             const list=dept==='police'?ntpcPoliceKnownReports():appData.fireReports;
             const r=list.find(x=>x.caseId===caseId);
             if(!r){showToast('找不到案件資料。','error','資料不存在');return;}
@@ -12914,6 +13094,8 @@ function viewReportDetail(dept, caseId) {
 
 /* 函式：deleteReport */
 async function deleteReport(dept, caseId) {
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;
+
             if (!currentUser) {
                 showToast('請先登入系統。', 'warning', '需要登入');
                 return;
@@ -12949,6 +13131,8 @@ async function deleteReport(dept, caseId) {
 
 /* 函式：openEditReportModal */
 function openEditReportModal(dept, caseId) {
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;ntpcMaintModal('modal-edit',ntpcMaintDept(dept,'Reports'));
+
             // 退件後重新編輯：警察與消防都必須從各自的 Pending 集合讀取資料
             const isPending=dept==='police-pending-report' || dept==='fire-pending-report';
             const actualDept=isPending ? (dept==='fire-pending-report' ? 'fire' : 'police') : dept;
@@ -12986,6 +13170,8 @@ function openEditReportModal(dept, caseId) {
 
 /* 函式：openRemarkModal */
 function openRemarkModal(collectionKey, docId) {
+if(!ntpcMaintGuard(...ntpcMaintCollectionKeys(collectionKey)))return;ntpcMaintModal('modal-remark',...ntpcMaintCollectionKeys(collectionKey));
+
             if (collectionKey === 'emsReports') {
                 if (!currentUser || !(currentUser.role === 'admin' || (currentUser.role === 'high' && userHasUnit('fire')))) {
                     showToast('只有消防高層與管理處可以新增EMS高層批示。', 'warning', '權限不足');
@@ -13016,6 +13202,8 @@ function openRemarkModal(collectionKey, docId) {
 
 /* 函式：submitRemark */
 async function submitRemark() {
+if(!ntpcMaintGuard(...ntpcMaintCollectionKeys(document.getElementById('remark-target-type').value)))return;
+
             const collectionKey = document.getElementById('remark-target-type').value;
             const docId = document.getElementById('remark-target-id-key').value;
             const remarkText = document.getElementById('remark-text-input').value.trim();
@@ -13537,6 +13725,8 @@ function saveBrowserSession(){
 
 /* 函式：ntpcCompleteSessionRestore */
 function ntpcCompleteSessionRestore(found,loginAt){
+if(ntpcMaintLoginRestricted(found.account))return false;
+
             currentUser=found;
             safeSessionSet('ntpcrp_session',JSON.stringify({account:found.account,loginAt:Number(loginAt||Date.now()),lastActive:Date.now()}));
             updateUserBadge();updateAccessLocks();renderMyProfile();startUserPresenceHeartbeat();
@@ -13548,6 +13738,8 @@ function ntpcCompleteSessionRestore(found,loginAt){
 
 /* 函式：restoreBrowserSession */
 async function restoreBrowserSession(){
+await ntpcMaintenanceReady();
+
             if(currentUser)return true;
             // 優先驗證同瀏覽器的 15 日權杖（每次重新開站都查 Firestore 是否撤銷／更改密碼）。
             const remembered=await ntpcRestoreRememberedLogin();
@@ -13574,7 +13766,7 @@ function isManagementUser() { return !!currentUser && ['admin','high','senior'].
 function securityActionAllowed(key,cooldownMs=700){const now=Date.now(),last=SECURITY_ACTION_COOLDOWN.get(key)||0;if(now-last<cooldownMs)return false;SECURITY_ACTION_COOLDOWN.set(key,now);return true;}
 
 /* 函式：handleLogin */
-async function handleLogin(){if(!securityActionAllowed('login',900))return;if(!db||!fm){showToast(window.__ntpcFirebaseInitFailed?'雲端連線初始化失敗，請重新整理或確認網路。':'雲端仍在初始化，請稍後再登入。','warning','暫時無法登入');return;}await cloudDataReadyPromise;const device=getDeviceInfo();const acc=document.getElementById('login-username').value.trim(),pass=document.getElementById('login-password').value.trim();if(!acc||!pass){showToast('請完整輸入帳號與密碼！','error','資料不完整');return;}try{const fingerprint=getDeviceFingerprint(device),deviceKey=getDeviceKey(device);const [blockedByFingerprint,blockedByKey]=await Promise.all([fm.getDoc(fm.doc(db,'blockedDevices',fingerprint)),fm.getDocs(fm.query(fm.collection(db,'blockedDevices'),fm.where('deviceKey','==',deviceKey)))]);const matches=[];if(blockedByFingerprint.exists())matches.push({docId:blockedByFingerprint.id,...blockedByFingerprint.data()});blockedByKey.docs.forEach(d=>{if(!matches.some(x=>String(x.docId)===String(d.id)))matches.push({docId:d.id,...d.data()});});appData.blockedDevices=matches;/* 登入失敗紀錄只在失敗時依裝置 ID 單筆讀取，不下載整個集合。 */}catch(e){console.warn('登入安全資料讀取失敗：',e);}if(isCurrentDeviceBlocked()){showToast('因異常行為 預防性封鎖 請洽政府信箱','error','裝置已被封鎖');return;}let found=null;
+async function handleLogin(){if(!securityActionAllowed('login',900))return;if(!db||!fm){showToast(window.__ntpcFirebaseInitFailed?'雲端連線初始化失敗，請重新整理或確認網路。':'雲端仍在初始化，請稍後再登入。','warning','暫時無法登入');return;}await cloudDataReadyPromise;const device=getDeviceInfo();const acc=document.getElementById('login-username').value.trim(),pass=document.getElementById('login-password').value.trim();await ntpcMaintenanceReady();if(ntpcMaintLoginRestricted(acc)){ntpcMaintWarn();return;}if(!acc||!pass){showToast('請完整輸入帳號與密碼！','error','資料不完整');return;}try{const fingerprint=getDeviceFingerprint(device),deviceKey=getDeviceKey(device);const [blockedByFingerprint,blockedByKey]=await Promise.all([fm.getDoc(fm.doc(db,'blockedDevices',fingerprint)),fm.getDocs(fm.query(fm.collection(db,'blockedDevices'),fm.where('deviceKey','==',deviceKey)))]);const matches=[];if(blockedByFingerprint.exists())matches.push({docId:blockedByFingerprint.id,...blockedByFingerprint.data()});blockedByKey.docs.forEach(d=>{if(!matches.some(x=>String(x.docId)===String(d.id)))matches.push({docId:d.id,...d.data()});});appData.blockedDevices=matches;/* 登入失敗紀錄只在失敗時依裝置 ID 單筆讀取，不下載整個集合。 */}catch(e){console.warn('登入安全資料讀取失敗：',e);}if(isCurrentDeviceBlocked()){showToast('因異常行為 預防性封鎖 請洽政府信箱','error','裝置已被封鎖');return;}let found=null;
         try {
             // V160: Firestore document IDs are case-sensitive. Prefer precise document reads;
             // do not fetch all users as a fallback for the protected admin account.
@@ -13640,7 +13832,7 @@ async function handleLogin(){if(!securityActionAllowed('login',900))return;if(!d
             }
             return;
         }
-        if(!found||String(found.pass)!==pass){const autoBlocked=await registerLoginFailure(device);if(autoBlocked){showToast('因異常行為 預防性封鎖 請洽政府信箱','error','裝置已被封鎖');}else{showToast('帳號或密碼錯誤，請重新確認後再試。','error','登入失敗');}return;}await clearLoginFailureRecord(getDeviceKey(device));if(!(await requireSiteAgreement(found)))return;currentUser=found;appData.users=[...(appData.users||[]).filter(u=>String(u.account).toLowerCase()!==String(found.account).toLowerCase()),found];await loadAllDataFromCloud();saveBrowserSession();closeModal('modal-login');updateUserBadge();updateAccessLocks();renderMyProfile();await recordLoginSession(currentUser);try{
+        if(!found||String(found.pass)!==pass){const autoBlocked=await registerLoginFailure(device);if(autoBlocked){showToast('因異常行為 預防性封鎖 請洽政府信箱','error','裝置已被封鎖');}else{showToast('帳號或密碼錯誤，請重新確認後再試。','error','登入失敗');}return;}await clearLoginFailureRecord(getDeviceKey(device));if(!(await requireSiteAgreement(found)))return;if(ntpcMaintLoginRestricted(found.account)){ntpcMaintWarn();return;}currentUser=found;appData.users=[...(appData.users||[]).filter(u=>String(u.account).toLowerCase()!==String(found.account).toLowerCase()),found];await loadAllDataFromCloud();saveBrowserSession();closeModal('modal-login');updateUserBadge();updateAccessLocks();renderMyProfile();await recordLoginSession(currentUser);try{
             if(document.getElementById('login-remember-device')?.checked!==false){
                 await ntpcRememberThisDevice(currentUser);
             }else{
@@ -13655,6 +13847,8 @@ async function logout(){if(typeof ntpcV22RadioLeave==='function')ntpcV22RadioLea
 
 /* 函式：updateUserBadge */
 function updateUserBadge() {
+if(!ntpcMaintIsDev()){ntpcMaint().draftDirty=false;ntpcMaint().cleanup=null;const b=document.getElementById('ntpc-clean-delete');if(b)b.disabled=true;}ntpcMaintApply();
+
             const badge = document.getElementById('user-badge');
             const loginBtn = document.getElementById('login-modal-open-btn');
             if (!badge || !loginBtn) return;
@@ -14247,6 +14441,8 @@ function renderAdminAnnouncements() {
 
 /* 函式：publishAnnouncement */
 async function publishAnnouncement() {
+if(!ntpcMaintGuard('adminAnnouncements')){return;}
+
             if (!currentUser || currentUser.role !== 'admin') { showToast('只有最高管理員可以發布公告。','warning','權限不足'); return; }
             const text = document.getElementById('announcement-text-input')?.value.trim() || '';
             const publisher = document.getElementById('announcement-publisher-input')?.value.trim() || '';
@@ -14267,6 +14463,8 @@ async function publishAnnouncement() {
 
 /* 函式：deleteAnnouncement */
 async function deleteAnnouncement(id) {
+if(!ntpcMaintGuard('adminAnnouncements')){return;}
+
             if (!currentUser || currentUser.role !== 'admin') { showToast('只有最高管理員可以移除網站公告。','warning','權限不足'); return; }
             const a=(appData.announcements||[]).find(x=>String(x.docId||x.id)===String(id)); if(!a)return;
             if (!(await showConfirm(`確定要永久移除這則網站公告嗎？\\n\\n${a.text||''}\\n\\n移除後將無法恢復。`,'移除網站公告','確定移除'))) return;
@@ -14276,6 +14474,8 @@ async function deleteAnnouncement(id) {
 
 /* 函式：unpublishAnnouncement */
 async function unpublishAnnouncement(id) {
+if(!ntpcMaintGuard('adminAnnouncements')){return;}
+
             const a=(appData.announcements||[]).find(x=>String(x.docId||x.id)===String(id)); if(!a)return;
             try { await fm.updateDoc(fm.doc(db,'announcements',a.docId||a.id),{active:false,unpublishedAt:Date.now(),unpublishedBy:currentUser.account}); a.active=false; await ntpcAuditAfterMainWrite('手動下架網站公告',id); renderAdminAnnouncements(); renderSiteAnnouncements(); showToast('公告已下架。','success','操作完成'); }
             catch(e){ showToast('下架失敗：'+e.message,'error','操作失敗'); }
@@ -14283,6 +14483,8 @@ async function unpublishAnnouncement(id) {
 
 /* 函式：republishAnnouncement */
 async function republishAnnouncement(id) {
+if(!ntpcMaintGuard('adminAnnouncements')){return;}
+
             const a=(appData.announcements||[]).find(x=>String(x.docId||x.id)===String(id)); if(!a)return;
             const now=Date.now(), expires=announcementExpiry(a.duration,now);
             try { await fm.updateDoc(fm.doc(db,'announcements',a.docId||a.id),{active:true,createdAt:now,time:formatDateTime(now),expiresAt:expires}); a.active=true;a.createdAt=now;a.time=formatDateTime(now);a.expiresAt=expires; await ntpcAuditAfterMainWrite('重新發布網站公告',id); renderAdminAnnouncements(); renderSiteAnnouncements(); showToast('公告已重新發布。','success','操作完成'); }
@@ -14611,6 +14813,8 @@ async function ntpcLoadClockHistory(kind,more=false){
 
 /* 函式：openClockModal */
 async function openClockModal(dept, isRetro) {
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Clock')))return;ntpcMaintModal('modal-clock',ntpcMaintDept(dept,'Clock'));
+
             if (!currentUser) {
                 showToast('請先登入系統後再進行打卡。', 'warning', '需要登入');
                 document.getElementById('modal-login').classList.remove('hidden');
@@ -14673,6 +14877,8 @@ async function openClockModal(dept, isRetro) {
 
 /* 函式：submitClock */
 async function submitClock() {
+if(!ntpcMaintGuard(ntpcMaintDept(document.getElementById('clock-dept-type').value,'Clock')))return;
+
             if (window.__clockSubmitting) return;
             window.__clockSubmitting = true;
             const btn=document.getElementById('submit-clock-btn');
@@ -14780,6 +14986,8 @@ function formatDutyElapsed(startTimestamp, now=Date.now()) {
 
 /* 函式：deleteClockRecord */
 async function deleteClockRecord(dept, clockId, fromDutyList=false) {
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Clock')))return;
+
             if (!canDeleteClockRecord(dept)) { showToast('權限不足：無法刪除打卡紀錄。','warning','權限不足'); return; }
             const prompt=fromDutyList?`確定永久刪除這位${dept==='fire'?'消防隊員':'員警'}目前「上班」的打卡卡片嗎？刪除後會重新依剩餘紀錄計算執勤狀態，無法復原。`:'確定永久刪除這筆打卡紀錄嗎？刪除後無法復原。';
             if (!(await showConfirm(prompt, '刪除打卡紀錄', '確定刪除'))) return;
@@ -14807,6 +15015,8 @@ async function deleteClockRecord(dept, clockId, fromDutyList=false) {
 
 /* 函式：openEditClockModal */
 function openEditClockModal(dept,id){
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Clock')))return;
+
             if(!canManageClockRecords()){showToast('只有管理中心可以編輯打卡紀錄。','warning','權限不足');return;}
             if(!['police','fire','admin'].includes(dept))return;
             const list=dept==='police'?appData.policeClocks:dept==='fire'?appData.fireClocks:appData.adminClocks;
@@ -14936,6 +15146,7 @@ function switchPoliceSubTab(sub) {
             if (target) target.classList.remove('hidden');
             const activeBtn = document.getElementById(`btn-police-${sub}`);
             if (activeBtn) activeBtn.className = "police-sub-btn px-4 py-2 rounded-xl text-sm font-semibold transition bg-blue-600 text-white whitespace-nowrap";
+            if(ntpcMaintBlocked(ntpcMaintPanelMap()['police-sub-'+sub]))return;
             if(sub==='review') renderPoliceReview();
             if(sub==='clocks'||sub==='hours')void ntpcV21LoadSectionOnDemand('police');
             if(sub==='wanted')void ntpcV21LoadSectionOnDemand('wanted',true);
@@ -15338,6 +15549,8 @@ function lookupTextarea(label,id,placeholder='',rows=4){return `<div><label clas
 
 /* 函式：openLookupPost */
 function openLookupPost(type, id=''){
+if(!ntpcMaintGuard(ntpcMaintLookup(type)))return;ntpcMaintModal('modal-lookup-post',ntpcMaintLookup(type));
+
             if(!lookupAccessible(type)){showToast('此查詢系統目前已上鎖，顯示開發階段。','warning','功能尚未開放');return;}
             const policeLimitedEdit=isPoliceUser()&&!isTotalManagementUser()&&(type==='citizen'||type==='vehicles')&&!!id;
             const canCreate=policeLimitedEdit ? true : ((type==='citizen'||type==='vehicles')?isTotalManagementUser():(isPoliceUser()||isTotalManagementUser())); if(!canCreate){showToast('目前帳號沒有建立此類資料的權限。','warning','權限不足');return;}
@@ -15410,6 +15623,8 @@ function openLookupPost(type, id=''){
 
 /* 函式：saveLookupPost */
 async function saveLookupPost(){
+if(!ntpcMaintGuard(ntpcMaintLookup(document.getElementById('lookup-post-type').value)))return;
+
             const type=document.getElementById('lookup-post-type').value,id=document.getElementById('lookup-post-id').value;
             if(!lookupAccessible(type)){showToast('此查詢系統目前已上鎖。','warning','功能尚未開放');return;}
             const policeLimitedEdit=isPoliceUser()&&!isTotalManagementUser()&&(type==='citizen'||type==='vehicles')&&!!id;
@@ -15759,6 +15974,8 @@ async function lookupDemandIndexedDocs(type,q,filter){
 
 /* 函式：loadLookupOnDemand */
 async function loadLookupOnDemand(type,full=false){
+if(ntpcMaintBlocked(ntpcMaintLookup(type)))return;
+
             if(!lookupAccessible(type)||!currentUser||!fm||!db)return;
             if(type!=='citizen'&&type!=='vehicles')return;
             const state=lookupDemandState[type];if(state.busy)return;
@@ -15898,6 +16115,8 @@ function searchVehicleRecords(){if(!lookupAccessible('vehicles'))return;const q=
 
 /* 函式：viewLookupDetail */
 function viewLookupDetail(type,id){
+if(!ntpcMaintGuard(ntpcMaintLookup(type)))return;ntpcMaintModal('modal-lookup-detail',ntpcMaintLookup(type));
+
             const list=type==='citizen'?appData.citizenRecords:type==='vehicles'?appData.vehicleRecords:appData.wantedRecords;
             const r=list.find(x=>String(x.docId||x.id)===String(id));
             if(!r)return;
@@ -15941,7 +16160,9 @@ function viewLookupDetail(type,id){
         }
 
 /* 函式：deleteLookupRecord */
-async function deleteLookupRecord(type,id){if(!lookupAccessible(type)){showToast('此查詢系統目前已上鎖。','warning','功能尚未開放');return;}const canDelete=isTotalManagementUser();if(!canDelete){showToast('目前帳號沒有刪除權限。','warning','權限不足');return;}if(!(await showConfirm(`確定要刪除這筆${lookupTypeLabel(type)}資料嗎？刪除後會寫入管理中心 LOG。`,'刪除資料','確定刪除')))return;const col=type==='citizen'?'citizenRecords':type==='vehicles'?'vehicleRecords':'wantedRecords';try{await fm.deleteDoc(fm.doc(db,col,id));const list=type==='citizen'?appData.citizenRecords:type==='vehicles'?appData.vehicleRecords:appData.wantedRecords;const idx=list.findIndex(x=>String(x.docId||x.id)===String(id));const target=idx>=0?list[idx]:null;if(idx>=0)list.splice(idx,1);if(type==='citizen'||type==='vehicles')lookupDemandState[type].rows=lookupDemandState[type].rows.filter(x=>String(x.docId||x.id)!==String(id));await logAdminAction(`刪除${lookupTypeLabel(type)}資料`,id,target?JSON.stringify({name:target.name||target.owner||'',id5:target.id5||''}):'',{discord:true});renderLookupSystems();if(type==='citizen')searchCitizenRecords();if(type==='vehicles')searchVehicleRecords();if(type==='wanted')searchWantedRecords();showToast('資料已從雲端資料庫刪除，並已記錄管理中心 LOG。','success','雲端同步成功');}catch(e){showToast('刪除失敗：'+e.message,'error','操作失敗');}}
+async function deleteLookupRecord(type,id){
+if(!ntpcMaintGuard(ntpcMaintLookup(type)))return;
+if(!lookupAccessible(type)){showToast('此查詢系統目前已上鎖。','warning','功能尚未開放');return;}const canDelete=isTotalManagementUser();if(!canDelete){showToast('目前帳號沒有刪除權限。','warning','權限不足');return;}if(!(await showConfirm(`確定要刪除這筆${lookupTypeLabel(type)}資料嗎？刪除後會寫入管理中心 LOG。`,'刪除資料','確定刪除')))return;const col=type==='citizen'?'citizenRecords':type==='vehicles'?'vehicleRecords':'wantedRecords';try{await fm.deleteDoc(fm.doc(db,col,id));const list=type==='citizen'?appData.citizenRecords:type==='vehicles'?appData.vehicleRecords:appData.wantedRecords;const idx=list.findIndex(x=>String(x.docId||x.id)===String(id));const target=idx>=0?list[idx]:null;if(idx>=0)list.splice(idx,1);if(type==='citizen'||type==='vehicles')lookupDemandState[type].rows=lookupDemandState[type].rows.filter(x=>String(x.docId||x.id)!==String(id));await logAdminAction(`刪除${lookupTypeLabel(type)}資料`,id,target?JSON.stringify({name:target.name||target.owner||'',id5:target.id5||''}):'',{discord:true});renderLookupSystems();if(type==='citizen')searchCitizenRecords();if(type==='vehicles')searchVehicleRecords();if(type==='wanted')searchWantedRecords();showToast('資料已從雲端資料庫刪除，並已記錄管理中心 LOG。','success','雲端同步成功');}catch(e){showToast('刪除失敗：'+e.message,'error','操作失敗');}}
 
 /* 【分類 06｜03 通緝與 Discord 私訊】 通緝狀態、審核、歸案查詢、私訊佇列及 Bot 回報。
    本段 15 個函式；可用下列函式名稱精準搜尋：
@@ -16085,6 +16306,8 @@ function sendDiscordWantedNotification(){
 
 /* 函式：viewPendingWantedDetail */
 function viewPendingWantedDetail(id){
+if(!ntpcMaintGuard('policeWanted','policeReview')){return;}
+
             const r=(appData.wantedPendingRecords||[]).find(x=>String(x.docId)===String(id)||String(x.id)===String(id)); if(!r)return;
             const c=document.getElementById('lookup-detail-content');
             document.getElementById('lookup-detail-title').textContent='通緝申請審核資料';
@@ -16094,6 +16317,8 @@ function viewPendingWantedDetail(id){
 
 /* 函式：approveWantedPending */
 async function approveWantedPending(id){
+if(!ntpcMaintGuard('policeWanted','policeReview')){return;}
+
             if(!canReviewPoliceReports()){showToast('只有警察高層、高階成員與管理中心可以審核通緝申請。','warning','權限不足');return;}
             const r=(appData.wantedPendingRecords||[]).find(x=>String(x.docId)===String(id)||String(x.id)===String(id));if(!r)return;
             if(!(await ntpcConfirmReportApproval('通緝申請',id,r.name||id)))return;
@@ -16122,12 +16347,16 @@ async function approveWantedPending(id){
 
 /* 函式：deleteLookupPendingRecord */
 async function deleteLookupPendingRecord(type,id){
+if(!ntpcMaintGuard(ntpcMaintLookup(type)))return;
+
             if(type!=='wanted'||!currentUser)return;
             return ntpcMarkRejectedReportRemoved('wanted',id,false);
         }
 
 /* 函式：openRejectWantedPending */
 function openRejectWantedPending(id){
+if(!ntpcMaintGuard('policeWanted','policeReview')){return;}
+
             if(!canReviewPoliceReports()){showToast('只有警察高層、高階成員與管理中心可以退件通緝申請。','warning','權限不足');return;}
             document.getElementById('review-reject-case-id').value=id; document.getElementById('review-reject-dept').value='wanted'; document.getElementById('review-reject-reason').value=''; document.getElementById('modal-review-reject').classList.remove('hidden');
         }
@@ -16170,6 +16399,8 @@ function ntpcRefreshInterviewQuestionIndex(){document.querySelectorAll('#pi-ques
 
 /* 函式：openPoliceInterviewForm */
 function openPoliceInterviewForm(existing=null){
+if(!ntpcMaintGuard(typeof academyPoliceMode==='function'&&academyPoliceMode()?'academy':'policeReports'))return;
+
             if(!currentUser){showToast('請先登入系統。','warning');return;}
             if(existing){
                 const owner=String(existing.registeredByAccount||existing.createdByAccount||'').toLowerCase();
@@ -16236,6 +16467,8 @@ function ntpcInterviewSummary(rec){return `【警察調查筆錄｜RP 模擬】\
 
 /* 函式：submitPoliceInterview */
 async function submitPoliceInterview(){
+if(!ntpcMaintGuard(typeof academyPoliceMode==='function'&&academyPoliceMode()?'academy':'policeReports'))return;
+
             if(window.__ntpcInterviewSubmitting)return;
             const btn=document.getElementById('pi-submit');window.__ntpcInterviewSubmitting=true;
             if(btn)btn.disabled=true;
@@ -16295,6 +16528,8 @@ function ntpcAddTrafficParty(initial={}){
 
 /* 函式：openPoliceTrafficForm */
 function openPoliceTrafficForm(existing=null){
+if(!ntpcMaintGuard(typeof academyPoliceMode==='function'&&academyPoliceMode()?'academy':'policeReports'))return;
+
             if(!currentUser||(!userHasUnit('police')&&getEffectiveRole(currentUser)!=='admin')){showToast('沒有警務文件建立權限。','warning');return;}
             if(existing){
                 const owner=String(existing.registeredByAccount||existing.createdByAccount||'').toLowerCase();
@@ -16353,6 +16588,8 @@ function ntpcTrafficSummary(rec){return `【交通事件處理表｜RP 模擬】
 
 /* 函式：submitPoliceTraffic */
 async function submitPoliceTraffic(){
+if(!ntpcMaintGuard(typeof academyPoliceMode==='function'&&academyPoliceMode()?'academy':'policeReports'))return;
+
             if(window.__ntpcTrafficSubmitting)return;
             const btn=document.getElementById('pt-submit');window.__ntpcTrafficSubmitting=true;if(btn)btn.disabled=true;
             try{
@@ -16393,6 +16630,9 @@ function ntpcTrafficDetailHtml(r){
 
 /* 函式：viewPoliceTrafficDetail */
 function viewPoliceTrafficDetail(r,isPending=false){
+if(isPending&&!ntpcMaintGuard('policeReview'))return;ntpcMaintModal('modal-report-detail','policeReports',isPending?'policeReview':'');
+if(!ntpcMaintGuard('policeReports')){return;}
+
             document.getElementById('detail-case-badge').textContent=r.caseId||'--';
             document.getElementById('detail-title').textContent=r.title||'交通事件處理表';
             document.getElementById('detail-meta-grid')?.classList.add('hidden');
@@ -16430,6 +16670,9 @@ function ntpcResetInterviewDetail(){
 
 /* 函式：viewPoliceInterviewDetail */
 function viewPoliceInterviewDetail(r,isPending=false){
+if(isPending&&!ntpcMaintGuard('policeReview'))return;ntpcMaintModal('modal-report-detail','policeReports',isPending?'policeReview':'');
+if(!ntpcMaintGuard('policeReports')){return;}
+
             document.getElementById('detail-case-badge').textContent=r.caseId||'--';
             document.getElementById('detail-title').textContent=r.title||'調查筆錄';
             const meta=document.getElementById('detail-meta-grid');meta?.classList.add('hidden');
@@ -16996,6 +17239,8 @@ function getPolicePunishmentDepartment(user = currentUser) {
 
 /* 函式：openPunishModal */
 function openPunishModal() {
+if(!ntpcMaintGuard('policePunish')){return;}
+
             if (!currentUser) {
                 showToast('請先登入系統，才能使用警用獎懲功能。', 'warning', '需要登入');
                 return;
@@ -17068,6 +17313,8 @@ async function ntpcSaveUniquePunishment(payload){
 
 /* 函式：submitPunishment */
 async function submitPunishment() {
+if(!ntpcMaintGuard('policePunish')){return;}
+
             if(!canUsePolicePunishment()){showToast('權限不足：僅警務高層、高階成員與管理中心可發布獎懲。','warning','權限不足');return;}
             const memberId=document.getElementById('punish-member-id').value.trim(),memberAcc=document.getElementById('punish-member-select').value,type=document.getElementById('punish-type').value,items=getSelectedPunishmentItems('punish-item'),department=(document.getElementById('punish-department').value.trim() || getPolicePunishmentDepartment(currentUser)),authorName=document.getElementById('punish-author-name').value.trim(),authorPos=document.getElementById('punish-author-position').value.trim(),reason=document.getElementById('punish-reason').value.trim();
             if(!['reward','punishment'].includes(type)||!items.length){showToast('請先選擇獎懲類型，並至少勾選一個獎懲項目。','warning','資料不完整');return;}
@@ -17145,12 +17392,16 @@ function canDeletePunishment(p) {
 
 /* 函式：viewPunishmentDetail */
 function viewPunishmentDetail(punishId) {
+if(!ntpcMaintGuard('policePunish')){return;}
+
             const p=(appData.policePunishments||[]).find(x=>String(x.id||'')===String(punishId)||String(x.docId||'')===String(punishId));if(!p){showToast('找不到這筆警用獎懲資料。','error','資料不存在');return;}const reward=String(p.type||'punishment')==='reward';
             document.getElementById('punish-detail-badge').textContent=p.id||punishId;document.getElementById('punish-detail-title').textContent=`${p.memberName||'未知員警'} 的警用${reward?'獎勵':'懲處'}公告`;document.getElementById('punish-detail-member').textContent=`${p.memberName||'未知員警'}（管理編號：${p.memberId||'--'}）`;document.getElementById('punish-detail-item').textContent=`${reward?'獎勵':'懲處'}｜${getPunishmentItems(p).join('、')||'--'}`;document.getElementById('punish-detail-time').textContent=p.time||'--';document.getElementById('punish-detail-department').textContent=p.department||'--';document.getElementById('punish-detail-author').textContent=`${p.authorName||'--'} (${p.authorPos||'--'})／帳號：${p.authorAccount||'舊資料'}`;ntpcAvatarPrependToElement(document.getElementById('punish-detail-member'),p.memberAccount||p.memberId);ntpcAvatarPrependToElement(document.getElementById('punish-detail-author'),p.authorAccount);document.getElementById('punish-detail-reason').textContent=p.reason||'--';document.getElementById('modal-punishment-detail').classList.remove('hidden');
         }
 
 /* 函式：openEditPunishmentModal */
 function openEditPunishmentModal(punishId) {
+if(!ntpcMaintGuard('policePunish')){return;}
+
             const p=(appData.policePunishments||[]).find(x=>String(x.id||'')===String(punishId)||String(x.docId||'')===String(punishId));if(!p)return;if(!canModifyPunishment(p)){showToast('權限不足：只有警察高層、管理處或該筆獎懲發布者可以修改。','warning','權限不足');return;}
             document.getElementById('edit-type').value='punishment';document.getElementById('edit-id-key').value=p.docId||p.id;document.getElementById('edit-modal-title').textContent=`修改警用獎懲 (${p.id||p.docId})`;
             const users=getPolicePunishmentMemberRoster();
@@ -17167,6 +17418,8 @@ function openEditPunishmentModal(punishId) {
 
 /* 函式：deletePunishment */
 async function deletePunishment(punishId) {
+if(!ntpcMaintGuard('policePunish')){return;}
+
             const p = appData.policePunishments.find(x => String(x.id || '') === String(punishId) || String(x.docId || '') === String(punishId));
             if (!p) return;
             if (!canDeletePunishment(p)) {
@@ -17292,6 +17545,8 @@ async function assistPoliceDutyClockOut(clockId){
 
 /* 函式：deletePoliceActiveClock */
 async function deletePoliceActiveClock(clockId){
+if(!ntpcMaintGuard('policeClock')){return;}
+
             if(!canDeletePoliceClockRecord()){showToast('只有管理中心或警務高層可刪除這張打卡紀錄。','warning','權限不足');return;}
             const active=[...buildLatestDutyMap(appData.policeClocks||[]).values()].find(row=>String(row.docId||row.id)===String(clockId)&&row.status==='上班');
             if(!active){showToast('此員警的最新值勤狀態已變更，請重新整理名單。','warning','資料已更新');renderPoliceDutyDetails();return;}
@@ -17474,10 +17729,14 @@ function renderPoliceReview(){
         }
 
 /* 函式：viewPendingPoliceReportDetail */
-function viewPendingPoliceReportDetail(caseId){ const r=(appData.policePendingReports||[]).find(x=>x.caseId===caseId); if(!r)return; if(r.reportType==='policeInterview'){viewPoliceInterviewDetail(r,true);return;} if(r.reportType==='policeTrafficAnalysis'){viewPoliceTrafficDetail(r,true);return;} viewReportDetailFromObject('police',r,true); }
+function viewPendingPoliceReportDetail(caseId){
+if(!ntpcMaintGuard('policeReview','policeReports')){return;}
+ const r=(appData.policePendingReports||[]).find(x=>x.caseId===caseId); if(!r)return; if(r.reportType==='policeInterview'){viewPoliceInterviewDetail(r,true);return;} if(r.reportType==='policeTrafficAnalysis'){viewPoliceTrafficDetail(r,true);return;} viewReportDetailFromObject('police',r,true); }
 
 /* 函式：approvePolicePendingReport */
 async function approvePolicePendingReport(caseId){
+if(!ntpcMaintGuard('policeReview','policeReports')){return;}
+
             if(!canReviewPoliceReports()){showToast('只有警察高層、高階成員與管理中心可以審核案件。','warning','權限不足');return;}
             const r=(appData.policePendingReports||[]).find(x=>String(x.caseId)===String(caseId));if(!r)return;
             if(!(await ntpcConfirmReportApproval(r.reportType==='policeInterview'?'警察調查筆錄':r.reportType==='policeTrafficAnalysis'?'交通事件處理表':r.reportType==='policeForensicRecord'?'刑事鑑定紀錄表':'警察案件報告',caseId,`${caseId}｜${r.title||''}`)))return;
@@ -17505,10 +17764,14 @@ async function approvePolicePendingReport(caseId){
         }
 
 /* 函式：openRejectPolicePending */
-function openRejectPolicePending(caseId){ if(!canReviewPoliceReports()){showToast('只有警察高層與管理中心可以退件。','warning','權限不足');return;} document.getElementById('review-reject-case-id').value=caseId; document.getElementById('review-reject-dept').value='police'; document.getElementById('review-reject-reason').value=''; document.getElementById('modal-review-reject').classList.remove('hidden'); }
+function openRejectPolicePending(caseId){
+if(!ntpcMaintGuard('policeReview','policeReports'))return;ntpcMaintModal('modal-review-reject','policeReview','policeReports');
+ if(!canReviewPoliceReports()){showToast('只有警察高層與管理中心可以退件。','warning','權限不足');return;} document.getElementById('review-reject-case-id').value=caseId; document.getElementById('review-reject-dept').value='police'; document.getElementById('review-reject-reason').value=''; document.getElementById('modal-review-reject').classList.remove('hidden'); }
 
 /* 函式：rejectPolicePendingReport */
 async function rejectPolicePendingReport(){
+if(!ntpcMaintGuard(ntpcMaintDept(document.getElementById('review-reject-dept').value,'Review'),ntpcMaintDept(document.getElementById('review-reject-dept').value,'Reports')))return;
+
             const caseId=document.getElementById('review-reject-case-id').value;
             const dept=document.getElementById('review-reject-dept').value||'police';
             const reason=document.getElementById('review-reject-reason').value.trim();
@@ -17571,6 +17834,7 @@ function switchFireSubTab(sub) {
             if (target) target.classList.remove('hidden');
             const activeBtn = document.getElementById(`btn-fire-${sub}`);
             if (activeBtn) activeBtn.className = "fire-sub-btn px-4 py-2 rounded-xl text-sm font-semibold transition bg-red-600 text-white whitespace-nowrap";
+            if(ntpcMaintBlocked(ntpcMaintPanelMap()['fire-sub-'+sub]))return;
             if(sub==='review') renderFireReview();
             if(sub==='clocks'||sub==='hours')void ntpcV21LoadSectionOnDemand('fire');
             if(sub==='reports')ntpcDailyAutoload('fire');
@@ -17608,10 +17872,14 @@ function renderFireReview(){
         }
 
 /* 函式：viewPendingFireReportDetail */
-function viewPendingFireReportDetail(caseId){ const r=(appData.firePendingReports||[]).find(x=>x.caseId===caseId); if(!r)return; viewReportDetailFromObject('fire',r,true,'fire'); }
+function viewPendingFireReportDetail(caseId){
+if(!ntpcMaintGuard('fireReview','fireReports')){return;}
+ const r=(appData.firePendingReports||[]).find(x=>x.caseId===caseId); if(!r)return; viewReportDetailFromObject('fire',r,true,'fire'); }
 
 /* 函式：approveFirePendingReport */
 async function approveFirePendingReport(caseId){
+if(!ntpcMaintGuard('fireReview','fireReports')){return;}
+
             if(!canReviewFireReports()){showToast('只有消防高層、高階成員與管理中心可以審核案件。','warning','權限不足');return;}
             const r=(appData.firePendingReports||[]).find(x=>String(x.caseId)===String(caseId));if(!r)return;
             if(!(await ntpcConfirmReportApproval('消防案件報告',caseId,r.title||caseId)))return;
@@ -17643,7 +17911,9 @@ async function approveFirePendingReport(caseId){
         }
 
 /* 函式：openRejectFirePending */
-function openRejectFirePending(caseId){if(!canReviewFireReports()){showToast('只有消防高層與管理中心可以退件。','warning','權限不足');return;}document.getElementById('review-reject-case-id').value=caseId;document.getElementById('review-reject-dept').value='fire';document.getElementById('review-reject-reason').value='';document.getElementById('modal-review-reject').classList.remove('hidden');}
+function openRejectFirePending(caseId){
+if(!ntpcMaintGuard('fireReview','fireReports'))return;ntpcMaintModal('modal-review-reject','fireReview','fireReports');
+if(!canReviewFireReports()){showToast('只有消防高層與管理中心可以退件。','warning','權限不足');return;}document.getElementById('review-reject-case-id').value=caseId;document.getElementById('review-reject-dept').value='fire';document.getElementById('review-reject-reason').value='';document.getElementById('modal-review-reject').classList.remove('hidden');}
 
 /* 函式：renderFireReports */
 function renderFireReports() {
@@ -17668,10 +17938,16 @@ function renderFireReports() {
 */
 
 /* 函式：viewPendingEMSReportDetail */
-function viewPendingEMSReportDetail(id){const r=(appData.emsPendingReports||[]).find(x=>String(x.docId)===String(id)||String(x.id)===String(id));if(!r)return;document.getElementById('ems-detail-id').textContent=r.id||r.docId;document.getElementById('ems-detail-title').textContent=`${r.patient||'傷患'} 的 EMS 待審報告`;renderEMSDetailFields(r);renderEMSRemarkHistory(r);const actionHost=document.getElementById('ems-detail-action-bar');if(actionHost)actionHost.innerHTML=r.reviewStatus==='pending'?`<button type="button" onclick="approveEMSPendingReport('${r.id||r.docId}')" class="px-3 py-2 bg-emerald-600/20 text-emerald-400 rounded-lg text-xs">審核完畢並送出</button><button type="button" onclick="closeModal('modal-ems-detail');openRejectEMSPending('${r.id||r.docId}')" class="px-3 py-2 bg-red-600/20 text-red-400 rounded-lg text-xs">退件</button>`:'';document.getElementById('modal-ems-detail').classList.remove('hidden');}
+function viewPendingEMSReportDetail(id){
+ntpcMaintModal('modal-ems-detail','fireReports','fireReview');
+
+if(!ntpcMaintGuard('fireReview','fireReports')){return;}
+const r=(appData.emsPendingReports||[]).find(x=>String(x.docId)===String(id)||String(x.id)===String(id));if(!r)return;document.getElementById('ems-detail-id').textContent=r.id||r.docId;document.getElementById('ems-detail-title').textContent=`${r.patient||'傷患'} 的 EMS 待審報告`;renderEMSDetailFields(r);renderEMSRemarkHistory(r);const actionHost=document.getElementById('ems-detail-action-bar');if(actionHost)actionHost.innerHTML=r.reviewStatus==='pending'?`<button type="button" onclick="approveEMSPendingReport('${r.id||r.docId}')" class="px-3 py-2 bg-emerald-600/20 text-emerald-400 rounded-lg text-xs">審核完畢並送出</button><button type="button" onclick="closeModal('modal-ems-detail');openRejectEMSPending('${r.id||r.docId}')" class="px-3 py-2 bg-red-600/20 text-red-400 rounded-lg text-xs">退件</button>`:'';document.getElementById('modal-ems-detail').classList.remove('hidden');}
 
 /* 函式：approveEMSPendingReport */
 async function approveEMSPendingReport(id){
+if(!ntpcMaintGuard('fireReview','fireReports')){return;}
+
             if(!canReviewFireReports()){showToast('只有消防高層、高階成員與管理中心可以審核 EMS 報告。','warning','權限不足');return;}
             const r=(appData.emsPendingReports||[]).find(x=>String(x.docId)===String(id)||String(x.id)===String(id));if(!r)return;
             if(!(await ntpcConfirmReportApproval('EMS 救護報告',r.id||r.docId||id,r.patient||r.id||id)))return;
@@ -17703,7 +17979,9 @@ async function approveEMSPendingReport(id){
         }
 
 /* 函式：openRejectEMSPending */
-function openRejectEMSPending(id){if(!canReviewFireReports()){showToast('只有消防高層、高階成員與管理中心可以退件 EMS 報告。','warning','權限不足');return;}document.getElementById('review-reject-case-id').value=id;document.getElementById('review-reject-dept').value='ems';document.getElementById('review-reject-reason').value='';document.getElementById('modal-review-reject').classList.remove('hidden');}
+function openRejectEMSPending(id){
+if(!ntpcMaintGuard('fireReview','fireReports'))return;ntpcMaintModal('modal-review-reject','fireReview','fireReports');
+if(!canReviewFireReports()){showToast('只有消防高層、高階成員與管理中心可以退件 EMS 報告。','warning','權限不足');return;}document.getElementById('review-reject-case-id').value=id;document.getElementById('review-reject-dept').value='ems';document.getElementById('review-reject-reason').value='';document.getElementById('modal-review-reject').classList.remove('hidden');}
 
 /* 函式：emsLegacyToV2 */
 function emsLegacyToV2(r={}){
@@ -18240,6 +18518,10 @@ async function ntpcPrepareEMSNumber(epoch){
 
 /* 函式：openEMSReportModal */
 function openEMSReportModal(editId=''){
+ntpcMaintModal('modal-ems-report','fireReports');
+
+if(!ntpcMaintGuard('fireReports')){return;}
+
             if(emsReportSubmitBusy){showToast('EMS報告正在送出，請稍候完成。','info','處理中');return;}
             const academyMode=!!academyExamSession&&academyExamSession.type==='fire';
             if(!academyMode&&(!currentUser||!userHasUnit('fire'))){showToast('只有消防身分可以使用EMS報告。','warning','權限不足');return;}
@@ -18264,6 +18546,8 @@ function openEMSReportModal(editId=''){
 
 /* 函式：submitEMSReport */
 async function submitEMSReport(){
+if(!ntpcMaintGuard('fireReports')){return;}
+
             if(emsReportSubmitBusy)return;
             const emsModal=document.getElementById('modal-ems-report');
             if(!emsModal||emsModal.classList.contains('hidden'))return;
@@ -18380,10 +18664,16 @@ async function submitEMSReport(){
 function renderEMSRemarkHistory(r){const el=document.getElementById('ems-remark-history');if(!el)return;const rr=getReportRemarks(r);el.innerHTML=rr.length?rr.map(x=>`<div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3"><div class="flex justify-between"><span class="text-xs text-amber-400">${x.authorName||'高層'}</span><span class="text-[11px] text-slate-500">${x.time||formatDateTime(x.timestamp)}</span></div><div class="text-xs text-slate-300 mt-1 whitespace-pre-wrap">${x.text||''}</div></div>`).join(''):'<div class="text-xs text-slate-500">目前尚無高層批示。</div>';}
 
 /* 函式：viewEMSReportDetail */
-function viewEMSReportDetail(id){const r=(appData.emsReports||[]).find(x=>String(x.docId||x.id)===String(id));if(!r)return;document.getElementById('ems-detail-id').textContent=r.id||r.docId;document.getElementById('ems-detail-title').textContent=`${r.patient||'傷患'} 的EMS救護出勤報告`;renderEMSDetailFields(r);renderEMSRemarkHistory(r);const reviewHost=document.getElementById('ems-detail-review-meta');if(reviewHost){reviewHost.innerHTML=ntpcReviewBadgeHtml(r);reviewHost.classList.toggle('hidden',!reviewHost.innerHTML);}const actionHost=document.getElementById('ems-detail-action-bar');if(actionHost){const a=[];if(canModifyEMS(r))a.push(`<button type="button" onclick="closeModal('modal-ems-detail');openEMSReportModal('${id}')" class="px-3 py-2 bg-slate-800 text-slate-200 rounded-lg text-xs"><i class="fa-solid fa-pen mr-1"></i>編輯</button>`);if(canModifyEMS(r))a.push(`<button type="button" onclick="deleteEMSReport('${id}'); closeModal('modal-ems-detail')" class="px-3 py-2 bg-red-600/20 text-red-400 rounded-lg text-xs"><i class="fa-solid fa-trash mr-1"></i>刪除</button>`);if(currentUser&&(['admin','high'].includes(ntpcDepartmentRole(currentUser,'fire'))) )a.push(`<button type="button" onclick="closeModal('modal-ems-detail');openRemarkModal('emsReports','${id}')" class="px-3 py-2 bg-amber-600/20 text-amber-400 rounded-lg text-xs"><i class="fa-solid fa-pen-nib mr-1"></i>高層批示</button>`);actionHost.innerHTML=a.join('');}document.getElementById('modal-ems-detail').classList.remove('hidden');}
+function viewEMSReportDetail(id){
+ntpcMaintModal('modal-ems-detail','fireReports');
+
+if(!ntpcMaintGuard('fireReports')){return;}
+const r=(appData.emsReports||[]).find(x=>String(x.docId||x.id)===String(id));if(!r)return;document.getElementById('ems-detail-id').textContent=r.id||r.docId;document.getElementById('ems-detail-title').textContent=`${r.patient||'傷患'} 的EMS救護出勤報告`;renderEMSDetailFields(r);renderEMSRemarkHistory(r);const reviewHost=document.getElementById('ems-detail-review-meta');if(reviewHost){reviewHost.innerHTML=ntpcReviewBadgeHtml(r);reviewHost.classList.toggle('hidden',!reviewHost.innerHTML);}const actionHost=document.getElementById('ems-detail-action-bar');if(actionHost){const a=[];if(canModifyEMS(r))a.push(`<button type="button" onclick="closeModal('modal-ems-detail');openEMSReportModal('${id}')" class="px-3 py-2 bg-slate-800 text-slate-200 rounded-lg text-xs"><i class="fa-solid fa-pen mr-1"></i>編輯</button>`);if(canModifyEMS(r))a.push(`<button type="button" onclick="deleteEMSReport('${id}'); closeModal('modal-ems-detail')" class="px-3 py-2 bg-red-600/20 text-red-400 rounded-lg text-xs"><i class="fa-solid fa-trash mr-1"></i>刪除</button>`);if(currentUser&&(['admin','high'].includes(ntpcDepartmentRole(currentUser,'fire'))) )a.push(`<button type="button" onclick="closeModal('modal-ems-detail');openRemarkModal('emsReports','${id}')" class="px-3 py-2 bg-amber-600/20 text-amber-400 rounded-lg text-xs"><i class="fa-solid fa-pen-nib mr-1"></i>高層批示</button>`);actionHost.innerHTML=a.join('');}document.getElementById('modal-ems-detail').classList.remove('hidden');}
 
 /* 函式：deleteEMSReport */
-async function deleteEMSReport(id){const r=(appData.emsReports||[]).find(x=>String(x.docId||x.id)===String(id));if(!r||!canModifyEMS(r)){showToast('你無權限刪除這筆EMS報告。','warning','權限不足');return;}if(!(await showConfirm('確定要刪除這筆 EMS 救護出勤報告嗎？','刪除 EMS 報告','確定刪除')))return;try{await fm.deleteDoc(fm.doc(db,'emsReports',r.docId||r.id));appData.emsReports=appData.emsReports.filter(x=>String(x.docId||x.id)!==String(id));await logAdminAction('刪除EMS救護報告',r.id||id);renderEMSReports();renderMyProfile();showToast('EMS救護出勤報告已刪除。','success','刪除成功');}catch(e){showToast('刪除失敗：'+e.message,'error','操作失敗');}}
+async function deleteEMSReport(id){
+if(!ntpcMaintGuard('fireReports')){return;}
+const r=(appData.emsReports||[]).find(x=>String(x.docId||x.id)===String(id));if(!r||!canModifyEMS(r)){showToast('你無權限刪除這筆EMS報告。','warning','權限不足');return;}if(!(await showConfirm('確定要刪除這筆 EMS 救護出勤報告嗎？','刪除 EMS 報告','確定刪除')))return;try{await fm.deleteDoc(fm.doc(db,'emsReports',r.docId||r.id));appData.emsReports=appData.emsReports.filter(x=>String(x.docId||x.id)!==String(id));await logAdminAction('刪除EMS救護報告',r.id||id);renderEMSReports();renderMyProfile();showToast('EMS救護出勤報告已刪除。','success','刪除成功');}catch(e){showToast('刪除失敗：'+e.message,'error','操作失敗');}}
 
 /* 函式：renderEMSReports */
 function renderEMSReports(){const c=document.getElementById('ems-reports-list');if(!c)return;if(!manualReadState.cases.ems&&!(appData.emsReports||[]).length){c.innerHTML='<div class="rounded-xl bg-slate-900 border border-slate-700 p-6 text-center text-slate-400">尚未查詢 EMS 報告，請先先選日期區間或填寫人，再按「依條件查詢 EMS 報告」。</div>';return;}const q=(document.getElementById('search-ems-report')?.value||'').trim().toLowerCase(),arr=(appData.emsReports||[]).filter(r=>!q||[r.id,r.patient,r.authorId,r.authorName,r.dispatchCategory].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>getReportSortTimestamp(b)-getReportSortTimestamp(a));c.innerHTML=arr.length?'':'<div class="bg-slate-900 border border-slate-800 p-8 rounded-2xl text-center text-slate-500">尚無EMS報告。</div>';arr.forEach(r=>{const key=r.docId||r.id,card=document.createElement('div');card.className='bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4';card.innerHTML=`<div class="flex justify-between gap-3"><span class="text-xs text-rose-400 font-mono">${r.id||key}</span><span class="text-xs text-slate-500">${r.time||'--'}</span></div>${ntpcReviewBadgeHtml(r)}<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"><div><span class="text-slate-500 block">主訴</span>${r.chiefComplaint||'--'}</div><div><span class="text-slate-500 block">傷患</span>${r.patient||'--'}</div><div><span class="text-slate-500 block">出勤單位／車輛</span>${r.unitVehicle||'--'}</div><div><span class="text-slate-500 block">填寫人</span>${ntpcV22AuthorWithRpHtml(r)}</div></div><div class="flex flex-wrap gap-2"><button onclick="viewEMSReportDetail('${key}')" class="px-3 py-2 bg-rose-500/10 text-rose-300 rounded-lg text-xs">檢視</button>${canModifyEMS(r)?`<button onclick="openEMSReportModal('${key}')" class="px-3 py-2 bg-slate-800 text-slate-200 rounded-lg text-xs">編輯</button><button onclick="deleteEMSReport('${key}')" class="px-3 py-2 bg-red-600/20 text-red-400 rounded-lg text-xs">刪除</button>`:''}${currentUser&&(['admin','high'].includes(ntpcDepartmentRole(currentUser,'fire')))?`<button onclick="openRemarkModal('emsReports','${key}')" class="px-3 py-2 bg-amber-600/20 text-amber-400 rounded-lg text-xs">高層批示</button>`:''}${canEditReviewStatus('ems')?`<button onclick="openEditReviewStatus('ems','${key}','approved')" class="px-3 py-2 bg-blue-600/20 text-blue-300 rounded-lg text-xs"><i class="fa-solid fa-stamp mr-1"></i>編輯審核狀況</button>`:''}</div>`;c.appendChild(card);});}
@@ -18511,6 +18801,8 @@ function ntpcFirePunishmentOptions(){
 
 /* 函式：ntpcOpenFirePunishment */
 function ntpcOpenFirePunishment(row=null){
+if(!ntpcMaintGuard('firePunish')){return;}
+
             if(!ntpcCanPublishFirePunishment()){showToast('僅消防高層、高階成員及管理中心可登記消防獎懲。','warning','權限不足');return;}
             ntpcFirePunishEditId=row?.docId||'';
             const form=document.getElementById('fire-punish-form');form.reset();
@@ -18566,6 +18858,8 @@ function ntpcRenderFirePunishments(){
 
 /* 函式：ntpcSaveFirePunishment */
 async function ntpcSaveFirePunishment(event){
+if(!ntpcMaintGuard('firePunish')){return;}
+
             event.preventDefault();if(ntpcFirePunishSaving)return;
             if(!ntpcCanPublishFirePunishment()){showToast('消防獎懲登記權限不足。','error','權限不足');return;}
             const v=id=>document.getElementById(id).value.trim(),items=[...document.querySelectorAll('#fire-punish-items input:checked')].map(el=>el.value);
@@ -18740,6 +19034,8 @@ function closeFireDutyDetails(){clearInterval(fireDutyElapsedTimer);fireDutyElap
 
 /* 函式：deleteFireActiveClock */
 async function deleteFireActiveClock(clockId){
+if(!ntpcMaintGuard('fireClock')){return;}
+
             if(!canDeleteFireClockRecord()){showToast('只有管理中心或消防高層能移除此打卡紀錄。','warning','權限不足');return;}
             const active=[...buildLatestDutyMap(appData.fireClocks||[]).values()].find(row=>String(row.docId||row.id)===String(clockId)&&row.status==='上班');
             if(!active){showToast('該隊員的值勤狀態已變更。','warning','資料已更新');renderFireDutyDetails();return;}
@@ -18913,6 +19209,8 @@ function jxHospitalRepeatData(form){
 
 /* 函式：openJiaxiaoHospitalModal */
 function openJiaxiaoHospitalModal(){
+if(!ntpcMaintGuard('jxReports')){return;}
+
             if(!canWriteJXReport()){showToast('只有嘉蕭或管理中心成員可以填寫醫院紀錄','warning');return;}
             jxShowDialog('modal-jx-hospital');
         }
@@ -19012,6 +19310,8 @@ function jxHospitalChoose(type){
 /* 函式：jxHospitalEditRecord */
         // V96：所有嘉蕭醫院紀錄可沿用原填寫表單修改。保留原文件 ID 與營收台帳 ID。
         function jxHospitalEditRecord(record){
+if(!ntpcMaintGuard('jxReports')){return;}
+
             if(!record||!record.id||!canWriteJXReport()){
                 showToast('沒有權限編輯醫院紀錄','warning');return;
             }
@@ -19104,6 +19404,8 @@ function jxHospitalUpdateBilling(){
 
 /* 函式：jxHospitalSave */
 async function jxHospitalSave(event){
+if(!ntpcMaintGuard('jxReports')){event?.preventDefault(); return;}
+
             event.preventDefault();
             if(jxHospitalSaving||!canWriteJXReport()||!fm||!db)return;
             const type=jxHospitalActiveType;if(!JX_HOSPITAL_SECTIONS[type])return;
@@ -19214,6 +19516,8 @@ async function jxHospitalLoadMonthly(){
 
 /* 函式：jxHospitalOpenCheckout */
 function jxHospitalOpenCheckout(record){
+if(!ntpcMaintGuard('jxReports')){return;}
+
             if(!canWriteJXReport()||record.category!=='admission'||record.details?.billingStatus==='settled')return;
             jxCheckoutRecord=record;
             const modal=document.getElementById('modal-jx-checkout');
@@ -19238,6 +19542,8 @@ function jxHospitalCheckoutPreview(){
 
 /* 函式：jxHospitalCommitCheckout */
 async function jxHospitalCommitCheckout(){
+if(!ntpcMaintGuard('jxReports')){return;}
+
             if(!jxCheckoutRecord||!canWriteJXReport()||!db||!fm)return;
             const button=document.getElementById('jx-checkout-commit'),end=document.getElementById('jx-checkout-time').value;
             if(!end){showToast('請填寫出院日期與時間','warning');return;}
@@ -19315,7 +19621,7 @@ function jxHospitalRenderRecords(){
                     if(button){const selected=value===jxHospitalOnlineFilter;button.setAttribute('aria-pressed',String(selected));button.classList.toggle('border-sky-500/60',selected);button.classList.toggle('text-sky-200',selected);button.classList.toggle('bg-sky-950/40',selected);}
                 }
             }
-            let filtered=rows.filter(r=>!term||jxSearchKey([r.id,r.authorName,r.authorAccount,r.details?.name,r.details?.identity,r.details?.registeredAt,r.details?.department,r.details?.cashier,r.details?.method,r.details?.roomType,JSON.stringify(r.details||{})].join(' ')).includes(term));
+            let filtered=rows.filter(r=>!term||jxSearchKey([r.id,r.docId,r.caseId,r.authorName,r.authorAccount,r.details?.name,r.details?.identity,r.details?.registeredAt,r.details?.department,r.details?.cashier,r.details?.method,r.details?.roomType,JSON.stringify(r.details||{})].join(' ')).includes(term));
             if(isOnline&&jxHospitalOnlineFilter!=='all')filtered=filtered.filter(r=>jxHospitalAppointmentState(r,now)===jxHospitalOnlineFilter);
             if(isOnline){
                 const priority={upcoming:0,overdue:1,unknown:2};
@@ -19341,6 +19647,7 @@ function jxHospitalRenderRecords(){
                 }
                 const card=document.createElement('article');card.className='rounded-xl border border-slate-700 bg-slate-950/55 p-4 space-y-2';
                 const heading=document.createElement('h4');heading.className='font-semibold text-teal-300';heading.textContent=(r.details?.name||'未填姓名')+'｜'+JX_HOSPITAL_NAMES[type];card.appendChild(heading);
+                const number=document.createElement('p');number.className='text-xs font-mono text-teal-200 break-all';number.textContent='紀錄編號：'+String(r.id||r.docId||'--');card.appendChild(number);
                 if(isOnline){
                     const badge=document.createElement('span');badge.className='inline-flex items-center rounded-md border px-2 py-1 text-xs font-semibold '+(onlineStatus==='overdue'?'border-rose-600/60 bg-rose-950/50 text-rose-300':onlineStatus==='upcoming'?'border-emerald-500/50 bg-emerald-950/40 text-emerald-300':'border-slate-600 bg-slate-800 text-slate-300');
                     badge.textContent=onlineStatus==='overdue'?'已逾時':onlineStatus==='upcoming'?'未逾時':'時間未設定';card.append(badge);
@@ -19372,6 +19679,8 @@ function jxHospitalRenderRecords(){
 
 /* 函式：jxHospitalDeleteRecord */
 async function jxHospitalDeleteRecord(record){
+if(!ntpcMaintGuard('jxReports')){return;}
+
             if(!currentUser||!canAccessJiaxiao()||!canWriteJXReport()||!fm||!db){
                 showToast('尚未登入或沒有嘉蕭醫院紀錄刪除權限。','warning','權限不足');return;
             }
@@ -19435,6 +19744,8 @@ async function jxHospitalDeleteRecord(record){
 
 /* 函式：jxHospitalLoad */
 async function jxHospitalLoad(type,more=false){
+if(ntpcMaintBlocked('jxReports')){return;}
+
             if(!canAccessJiaxiao()||!fm||!db||!JX_HOSPITAL_COLLECTIONS[type])return;
             const kind='jx-hospital',criterion=ntpcHistorySelection(kind);
             if(!criterion)return;
@@ -19458,7 +19769,8 @@ async function jxHospitalLoad(type,more=false){
             try{
                 const col=JX_HOSPITAL_COLLECTIONS[type];
                 const snap=await fm.getDocs(ntpcHistoryQuery(col,kind,criterion,continuing?page.last?.[col]:null));
-                const incoming=snap.docs.map(d=>({id:d.id,...d.data(),__collection:col}));
+                const incoming=snap.docs.map(d=>({id:d.id,...d.data(),docId:d.id,__collection:col}));
+                if(criterion.mode==='number'){const search=document.getElementById('jx-hospital-search');if(search){search.value=criterion.number;search.dataset.jxExactSearch=criterion.number;}if(type==='online')jxHospitalOnlineFilter='all';}
                 const rows=continuing?[...jxHospitalRecordsCache.rows,...incoming]:incoming;
                 jxHospitalRecordsCache.rows=[...new Map(rows.map(r=>[String(r.id),r])).values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
                 jxHospitalRecordsCache.loaded=true;
@@ -19477,11 +19789,13 @@ async function jxHospitalLoad(type,more=false){
 /* 函式：jxViewHospitalRecord */
         // 醫院報告詳情依填寫時的章節名稱、欄位順序和重複紀錄分卡顯示。
         function jxViewHospitalRecord(r){
+if(!ntpcMaintGuard('jxReports')){return;}
+
             const host=document.getElementById('jx-view-content');host.replaceChildren();
             const type=r.category||'visit',data=r.details||{};
             const label=JX_HOSPITAL_NAMES[type]||'醫院紀錄';
             const meta=document.createElement('div');meta.className='rounded-xl border border-teal-500/35 bg-slate-950/70 p-4';
-            meta.innerHTML=`<h4 class="font-bold text-teal-200">${jxHospitalEsc(label)}｜${jxHospitalEsc(r.id||'')}</h4><p class="text-xs text-slate-400 mt-2">填寫人：${ntpcV22AccountWithRpHtml(r.authorAccount,r.authorName||r.authorAccount||'--')}</p>${data.healthInsuranceStatus?`<p class="text-xs text-sky-200 mt-1">健康保險：${jxHospitalEsc(data.healthInsuranceStatus)}</p>`:''}`;
+            meta.innerHTML=`<h4 class="font-bold text-teal-200">${jxHospitalEsc(label)}｜${jxHospitalEsc(r.id||'')}</h4><p class="text-xs text-slate-400 mt-2">填寫人：${ntpcV22AccountWithRpHtml(r.authorAccount,r.authorName||r.authorAccount||'--')}</p>${r.createdAt?`<p class="text-xs text-slate-400">建立時間：${jxHospitalEsc(formatDateTime(r.createdAt))}</p>`:''}${data.healthInsuranceStatus?`<p class="text-xs text-sky-200 mt-1">健康保險：${jxHospitalEsc(data.healthInsuranceStatus)}</p>`:''}`;
             host.appendChild(meta);
             for(const [title,items] of JX_HOSPITAL_SECTIONS[type]||[]){
                 const section=document.createElement('section');section.className='rounded-2xl border border-slate-700/65 bg-slate-950/55 p-4 space-y-3';
@@ -19547,6 +19861,8 @@ function renderJiaxiaoDuty(){
 
 /* 函式：submitJiaxiaoClock */
 async function submitJiaxiaoClock(status){
+if(!ntpcMaintGuard('jxClock')){return;}
+
             if(!isJiaxiaoMember()||!db||!fm||!['上班','下班'].includes(status)){
                 showToast('只有嘉蕭集團成員可以打卡','warning','權限不足');return;
             }
@@ -19575,6 +19891,8 @@ async function submitJiaxiaoClock(status){
 
 /* 函式：openJiaxiaoClockModal */
 function openJiaxiaoClockModal(){
+if(!ntpcMaintGuard('jxClock')){return;}
+
             if(!isJiaxiaoMember()){showToast('只有嘉蕭集團成員可以打卡','warning','權限不足');return;}
             const own=buildLatestDutyMap(appData?.jiaxiaoClocks||[]).get(String(currentUser?.account||'').toLowerCase());
             const onDuty=own?.status==='上班';
@@ -19590,6 +19908,8 @@ function closeJiaxiaoClockModal(){jxHideDialog('modal-jx-clock');}
 
 /* 函式：confirmJiaxiaoClockModal */
 async function confirmJiaxiaoClockModal(){
+if(!ntpcMaintGuard('jxClock')){return;}
+
             if(jxClockModalBusy)return;
             const status=document.getElementById('jx-clock-modal-status')?.value;
             if(!['上班','下班'].includes(status))return;
@@ -19601,6 +19921,8 @@ async function confirmJiaxiaoClockModal(){
 
 /* 函式：loadJiaxiaoClockRecords */
 async function loadJiaxiaoClockRecords(){
+if(ntpcMaintBlocked('jxClock')){return;}
+
             if(!canAccessJiaxiao()||!db||!fm)return;
             const status=document.getElementById('jx-clock-load-status');
             if(status)status.textContent='正在讀取嘉蕭打卡紀錄……';
@@ -19615,6 +19937,8 @@ async function loadJiaxiaoClockRecords(){
 
 /* 函式：deleteJiaxiaoClockRecord */
 async function deleteJiaxiaoClockRecord(encoded){
+if(!ntpcMaintGuard('jxClock')){return;}
+
             if(!canReviewJX()||!db||!fm){showToast('只有管理員或嘉蕭高層可以刪除打卡紀錄','warning');return;}
             const id=decodeURIComponent(encoded),found=(appData.jiaxiaoClocks||[]).find(r=>String(r.docId||r.id)===id);
             if(!found)return;
@@ -19686,6 +20010,7 @@ function isJiaxiaoMember(u=currentUser){
                 btn?.classList.toggle('text-slate-400',key!==sub);
                 btn?.setAttribute('aria-selected',key===sub?'true':'false');
             }
+            if(ntpcMaintBlocked(ntpcMaintPanelMap()['jx-sub-'+sub]))return;
             if(sub==='clocks')renderJiaxiaoDuty();
             if(sub==='hours')renderJiaxiaoClockHours();
             if(['medical','funeral','review'].includes(sub))renderJXReports();
@@ -19708,6 +20033,47 @@ function jxLocalDateTime(date){const d=new Date(date),parts=new Intl.DateTimeFor
 
 /* 函式：jxSearchKey */
 function jxSearchKey(value){return String(value??'').normalize('NFKC').toLocaleLowerCase('zh-TW').trim();}
+/* 【分類 08｜嘉蕭／民間｜JS】 案件／紀錄編號查詢
+   依完整 Firestore 文件編號精準讀取；待審查詢維持原本的所有者／高層權限。 */
+function jxNormalizeReportNumber(value){
+    const id=String(value||'').normalize('NFKC').trim();
+    if(!/^[A-Za-z0-9_-]{1,160}$/.test(id))return '';
+    if(/^JXH-/i.test(id))return 'JXH-'+id.slice(4).toLowerCase();
+    if(/^JX[MF]-/i.test(id))return id.toUpperCase();
+    return id;
+}
+async function jxFindReviewByNumber(){
+if(!ntpcMaintGuard('jxReview')){return;}
+
+    if(!currentUser||!canAccessJiaxiao()||!fm||!db)return;
+    const input=document.getElementById('jx-review-search'),button=document.getElementById('jx-review-number-btn'),status=document.getElementById('jx-review-number-status');
+    const number=jxNormalizeReportNumber(input?.value);
+    if(!number){showToast('請在搜尋框輸入完整案件編號。','warning');return;}
+    if(button.disabled)return;
+    const account=String(currentUser.account),reviewer=canReviewJX();
+    const types=number.startsWith('JXM-')?['medical']:number.startsWith('JXF-')?['funeral']:['medical','funeral'];
+    button.disabled=true;status.textContent='正在依完整編號查詢…';
+    try{
+        const results=await Promise.all(types.map(async type=>{
+            const col=JX_COLLECTIONS[type].pending,filters=[fm.where(fm.documentId(),'==',number)];
+            if(!reviewer)filters.push(fm.where('authorAccount','==',account));
+            const snap=await fm.getDocs(fm.query(fm.collection(db,col),...filters,fm.limit(1)));
+            const rows=snap.docs.map(d=>({...d.data(),docId:d.id})).filter(r=>(reviewer||String(r.authorAccount||'')===account)&&['pending','rejected'].includes(r.reviewStatus)&&!ntpcWasRejectedReportRemoved(r));
+            return {col,rows};
+        }));
+        if(String(currentUser?.account||'')!==account||!canAccessJiaxiao()||canReviewJX()!==reviewer||jxNormalizeReportNumber(input?.value)!==number)return;
+        let count=0;
+        for(const {col,rows} of results){
+            appData[col]=[...rows,...(appData[col]||[]).filter(r=>String(r.docId||r.id)!==number)];
+            count+=rows.length;
+        }
+        if(input)input.value=number;
+        renderJXReports();
+        status.textContent=count?'已找到 '+count+' 筆符合編號的待審／退件案件。':'查無符合編號且有權限檢視的待審／退件案件。';
+    }catch(e){status.textContent='查詢失敗：'+e.message;showToast('依編號查詢失敗：'+e.message,'error');}
+    finally{button.disabled=false;}
+}
+
 
 /* 函式：canWriteJXReport */
         // 填報權限和審核權限分離：管理中心一般成員可新增、提交嘉蕭報告，但不自動取得高層審核權限。
@@ -20079,6 +20445,8 @@ function jxRecalculate(){
 
 /* 函式：openJXReport */
 function openJXReport(type,id=''){
+if(!ntpcMaintGuard('jxReports')){return;}
+
             if(!JX_COLLECTIONS[type]||!canAccessJiaxiao()){showToast('沒有嘉蕭集團報告權限','warning');return;}
             const cfg=JX_COLLECTIONS[type];
             const pendingRecord=id?(appData[cfg.pending]||[]).find(r=>String(r.docId||r.id)===String(id)):null;
@@ -20142,6 +20510,8 @@ function jxUniqueId(type){return JX_COLLECTIONS[type].prefix+'-'+jxNowLocal().sl
 
 /* 函式：submitJXReport */
 async function submitJXReport(event){
+if(!ntpcMaintGuard('jxReports')){event?.preventDefault(); return;}
+
             event.preventDefault();if(jxReportSaving)return;
             if(!canWriteJXReport()||!fm||!db){showToast('尚未登入或無嘉蕭報告提交權限','warning');return;}
             const form=document.getElementById('jx-report-form');
@@ -20192,6 +20562,8 @@ async function submitJXReport(event){
 
 /* 函式：loadJXReports */
 async function loadJXReports(view='history',more=false){
+if(ntpcMaintBlocked('jxReports')){return;}if(view==='review'&&ntpcMaintBlocked('jxReview'))return;
+
             if(!canAccessJiaxiao()||!fm||!db)return;
             if(view==='medical'||view==='funeral'){
                 const kind='jx-'+view,criterion=ntpcHistorySelection(kind);
@@ -20207,7 +20579,8 @@ async function loadJXReports(view='history',more=false){
                 if(next)next.disabled=true;
                 try{
                     const snap=await fm.getDocs(ntpcHistoryQuery(col,kind,criterion,continuing?page.last?.[col]:null));
-                    const incoming=snap.docs.map(doc=>({docId:doc.id,...doc.data()}));
+                    const incoming=snap.docs.map(doc=>({...doc.data(),docId:doc.id}));
+                    if(criterion.mode==='number'){const search=document.getElementById('jx-'+view+'-search');if(search){search.value=criterion.number;search.dataset.jxExactSearch=criterion.number;}}
                     appData[col]=continuing?ntpcHistoryMergeRows(appData[col]||[],incoming):incoming;
                     ntpcHistoryPages[kind]={key:criterion.key,last:{[col]:snap.docs[snap.docs.length-1]||null},more:snap.size===ntpcHistoryPageSize};
                     ntpcHistoryNextButton(kind,ntpcHistoryPages[kind].more);
@@ -20290,7 +20663,7 @@ function renderJXReports(){
                 ...(appData[cols.pending]||[]).filter(r=>r.reviewStatus==='rejected'&&!ntpcWasRejectedReportRemoved(r)).map(r=>({r,type,pending:true}))
             ]).sort((a,b)=>Number(b.r.updatedAt||b.r.timestamp||0)-Number(a.r.updatedAt||a.r.timestamp||0));
             const reviewSearch=jxSearchKey(document.getElementById('jx-review-search')?.value||'');
-            const reviewMatches=({r,type})=>!reviewSearch||jxSearchKey([r.id,r.docId,r.authorName,r.authorAccount,r.details?.patientName,r.details?.deceasedName,r.reviewNote,r.reviewStatus,type].join(' ')).includes(reviewSearch);
+            const reviewMatches=({r,type})=>!reviewSearch||jxSearchKey([r.id,r.docId,r.caseId,r.authorName,r.authorAccount,r.details?.patientName,r.details?.deceasedName,r.reviewNote,r.reviewStatus,type].join(' ')).includes(reviewSearch);
             const visiblePending=pending.filter(reviewMatches);
             const returnedUnfixed=Object.entries(JX_COLLECTIONS).flatMap(([type,cols])=>(appData[cols.pending]||[]).filter(r=>r.reviewStatus==='rejected'&&!ntpcWasRejectedReportRemoved(r)).map(r=>({r,type}))).filter(reviewMatches).sort((a,b)=>Number(b.r.reviewedAt||b.r.updatedAt||0)-Number(a.r.reviewedAt||a.r.updatedAt||0));
             const rejectedHost=document.getElementById('jx-rejected-list'),rejectedCount=document.getElementById('jx-rejected-count');
@@ -20298,17 +20671,19 @@ function renderJXReports(){
             if(rejectedHost)rejectedHost.innerHTML=reviewer?(returnedUnfixed.length?returnedUnfixed.map(({r,type})=>jxReportCard(r,type,true)).join(''):'目前沒有退件未補案件（或尚未按下載入）。'):'';
             const p=document.getElementById('jx-pending-list');if(p)p.innerHTML=visiblePending.length?visiblePending.map(({r,type})=>jxReportCard(r,type,true)).join(''):'目前沒有符合條件的待審案件（或尚未按下載入）。';
             const own=document.getElementById('jx-own-pending-list');
-            if(own){const mine=visiblePending.filter(x=>String(x.r.authorAccount||'')===String(currentUser?.account||''));own.innerHTML=mine.length?mine.map(({r,type})=>jxReportCard(r,type,true)).join(''):'目前沒有符合條件的送審案件（或尚未按下載入）。';}
+            if(own){const mine=visiblePending.filter(x=>String(x.r.authorAccount||'')===String(currentUser?.account||''));
+                // 依編號找到本人退件時，在我的送審紀錄中也可直接檢視及補件。
+                if(reviewSearch)mine.push(...returnedUnfixed.filter(x=>String(x.r.authorAccount||'')===String(currentUser?.account||'')));own.innerHTML=mine.length?mine.map(({r,type})=>jxReportCard(r,type,true)).join(''):'目前沒有符合條件的送審案件（或尚未按下載入）。';}
             document.getElementById('jx-own-pending-section')?.classList.toggle('hidden',!canWriteJXReport());
             const searchMatches=(item,search)=>{
                 if(!search)return true;
                 const {r,type}=item,d=r.details||{};
-                return [type==='medical'?d.patientName:d.deceasedName,r.authorName,r.authorAccount].some(x=>String(x||'').toLocaleLowerCase('zh-TW').includes(search));
+                return [r.id,r.docId,r.caseId,type==='medical'?d.patientName:d.deceasedName,r.authorName,r.authorAccount].some(x=>jxSearchKey(x).includes(search));
             };
             const h=document.getElementById('jx-history-list');if(h)h.innerHTML='';// 分別顯示於救護、生命禮儀分類
             for(const type of ['medical','funeral']){
                 const list=document.getElementById('jx-'+type+'-history-list');
-                const search=(document.getElementById('jx-'+type+'-search')?.value||'').trim().toLocaleLowerCase('zh-TW');
+                const search=jxSearchKey(document.getElementById('jx-'+type+'-search')?.value||'');
                 const rows=history.filter(item=>item.type===type&&searchMatches(item,search));
                 if(list)list.innerHTML=rows.length?rows.map(({r,type,pending})=>jxReportCard(r,type,pending)).join(''):(search?'沒有符合搜尋條件的歷史報告':'目前沒有歷史報告（或尚未按下載入）。');
             }
@@ -20339,6 +20714,8 @@ function renderJXReports(){
 
 /* 函式：reviewJXReport */
 async function reviewJXReport(type,encoded,action){
+if(!ntpcMaintGuard('jxReview')){return;}
+
             if(!canReviewJX()||!fm||!db||!JX_COLLECTIONS[type]){showToast('只有嘉蕭高層／最高管理員可審核','warning');return;}
             const id=decodeURIComponent(encoded),cfg=JX_COLLECTIONS[type];
             const r=(appData[cfg.pending]||[]).find(x=>String(x.docId||x.id)===id);
@@ -20391,6 +20768,8 @@ async function reviewJXReport(type,encoded,action){
 
 /* 函式：changeJXReviewStatus */
 async function changeJXReviewStatus(type,encoded,pending=false){
+if(!ntpcMaintGuard('jxReview')){return;}
+
             if(!canReviewJX()||!db||!fm||!JX_COLLECTIONS[type]){showToast('無權限調整審核狀態','warning');return;}
             const id=decodeURIComponent(encoded),cfg=JX_COLLECTIONS[type],source=pending?cfg.pending:cfg.history;
             const r=(appData[source]||[]).find(x=>String(x.docId||x.id)===id);
@@ -20420,6 +20799,8 @@ async function changeJXReviewStatus(type,encoded,pending=false){
 
 /* 函式：deleteJXReport */
 async function deleteJXReport(type,encoded,pending=false){
+if(!ntpcMaintGuard('jxReports')){return;}if(pending&&!ntpcMaintGuard('jxReview'))return;
+
             if(!canReviewJX()||!fm||!db||!JX_COLLECTIONS[type])return;
             const id=decodeURIComponent(encoded),cfg=JX_COLLECTIONS[type],col=pending?cfg.pending:cfg.history;
             const found=(appData[col]||[]).find(x=>String(x.docId||x.id)===id);
@@ -20536,6 +20917,8 @@ function jxReadonlyRecord(container,details,medical){
 
 /* 函式：viewJXReport */
 function viewJXReport(type,encoded,pending=false){
+if(!ntpcMaintGuard('jxReports')){return;}if(pending&&!ntpcMaintGuard('jxReview'))return;ntpcMaintModal('modal-jx-view','jxReports',pending?'jxReview':'');
+
             if(!canAccessJiaxiao()||!JX_COLLECTIONS[type])return;
             const id=decodeURIComponent(encoded),cfg=JX_COLLECTIONS[type];
             const r=(appData[pending?cfg.pending:cfg.history]||[]).find(x=>String(x.docId||x.id)===id);
@@ -20647,6 +21030,8 @@ async function loadAcademyCodes() {
 
 /* 函式：saveAcademyCodes */
 function saveAcademyCodes(rows) {
+if(!ntpcMaintGuard('academy')){return;}
+
             appData.academyCodes = Array.isArray(rows) ? rows : [];
             try { localStorage.setItem('ntpcrp_academy_codes', JSON.stringify(appData.academyCodes.slice(-30))); } catch (e) {}
         }
@@ -20777,6 +21162,8 @@ async function renderAdminAcademyCodes() {
 
 /* 函式：openAcademyCodeManagement */
 async function openAcademyCodeManagement() {
+if(!ntpcMaintGuard('academy')){return;}
+
             if (!isManagementUser()) { showToast('只有管理層可以查看考核代碼。','warning','權限不足'); return; }
             const modal = document.getElementById('modal-academy-code-management');
             if (modal) modal.classList.remove('hidden');
@@ -20896,6 +21283,8 @@ function renderAcademySession() {
         // 專生可在未登入網站時以單筆 Firestore 文件驗證考核代碼；不下載管理中心的完整代碼清單。
         // 注意：Firestore Security Rules 必須允許訪客 get /academyCodes/{code}，但不應允許匿名 list 或寫入。
         async function handleAcademyCodeLogin() {
+if(!ntpcMaintGuard('academy')){return;}
+
             const input = document.getElementById('academy-code-input');
             const status = document.getElementById('academy-code-status');
             const loginBtn = document.getElementById('academy-code-login-btn');
@@ -20997,6 +21386,8 @@ function logoutAcademySession(silent = false) {
 
 /* 函式：openAcademyWantedSimulation */
 function openAcademyWantedSimulation(){
+if(!ntpcMaintGuard('academy')){return;}
+
             if(!academyWantedAvailable()){
                 renderAcademySession();
                 showToast('請先輸入有效的警務考核代碼。','warning','無法進入通緝模擬');
@@ -21011,6 +21402,8 @@ function openAcademyWantedSimulation(){
 
 /* 函式：saveAcademyWantedSimulation */
 function saveAcademyWantedSimulation(){
+if(!ntpcMaintGuard('academy')){return;}
+
             if(!academyWantedAvailable()){
                 closeModal('modal-academy-wanted');
                 renderAcademySession();
@@ -21038,6 +21431,8 @@ function saveAcademyWantedSimulation(){
 
 /* 函式：viewAcademyWantedSimulation */
 function viewAcademyWantedSimulation(id){
+if(!ntpcMaintGuard('academy')){return;}
+
             if(!academyWantedAvailable()){
                 renderAcademySession();
                 showToast('警務考核代碼已失效。','warning','無法查看');
@@ -21080,6 +21475,8 @@ function renderAcademyCache() {
 
 /* 函式：viewAcademyReportDetail */
 function viewAcademyReportDetail(type, id) {
+if(!ntpcMaintGuard('academy')){return;}
+
             if(type==='通緝模擬'){viewAcademyWantedSimulation(id);return;}
             let r = null;
             if (type === 'EMS') r = (academyExamCache.emsReports || []).find(x => String(x.id) === String(id));
@@ -21479,6 +21876,8 @@ async function ntpcCheckInstructorSession(){
 
 /* 函式：ntpcInstructorLogin */
 async function ntpcInstructorLogin(){
+if(!ntpcMaintGuard('academy')){return;}
+
             try{
                 await ntpcAcademyAPI('teacher-login');
                 ntpcTeacherAuth=true;
@@ -21835,6 +22234,8 @@ function ntpcAcademyRenderReportViewer(host,report){
 
 /* 函式：ntpcOpenReport */
 async function ntpcOpenReport(id){
+if(!ntpcMaintGuard('academy')){return;}
+
             try{
                 const r=(await ntpcAcademyAPI('view-report',{id})).report;
                 if(!r)throw new Error('找不到報告資料');
@@ -22255,6 +22656,7 @@ function switchAdminSubTab(sub){
             if(sub!=='dispatch')ntpcDispatchStop();
             document.getElementById(`admin-sub-${sub}`)?.classList.remove('hidden');
             document.getElementById(`btn-admin-${sub}`)?.classList.add('bg-purple-600','text-white');
+            if(ntpcMaintBlocked(ntpcMaintPanelMap()['admin-sub-'+sub]))return;
             if(sub==='dispatch')ntpcDispatchShow();
             if(sub==='bot-console'&&ntpcCanConfigureIntegrations())ntpcBotConsoleRefresh(false);
             if(sub==='online' && getEffectiveRole(currentUser)==='admin' && document.visibilityState==='visible') refreshAdminOnlineUsers();
@@ -22297,13 +22699,19 @@ function renderAdminJailRules(){
         }
 
 /* 函式：deleteJailRule */
-function deleteJailRule(index){if(!currentUser||currentUser.role!=='admin'){showToast('只有最高管理員可以修改刑期表。','warning','權限不足');return;}POLICE_VIOLATION_RULES.splice(index,1);renderAdminJailRules();}
+function deleteJailRule(index){
+if(!ntpcMaintGuard('adminJail')){return;}
+if(!currentUser||currentUser.role!=='admin'){showToast('只有最高管理員可以修改刑期表。','warning','權限不足');return;}POLICE_VIOLATION_RULES.splice(index,1);renderAdminJailRules();}
 
 /* 函式：addJailRule */
-function addJailRule(){if(!currentUser||currentUser.role!=='admin'){showToast('只有最高管理員可以修改刑期表。','warning','權限不足');return;}const name=document.getElementById('new-jail-rule-name')?.value.trim(),minutes=Number(document.getElementById('new-jail-rule-minutes')?.value);if(!name||!Number.isFinite(minutes)||minutes<0){showToast('請填寫條例名稱與有效刑期。','warning','資料不完整');return;}if(POLICE_VIOLATION_RULES.some(x=>x[0]===name)){showToast('此條例已存在。','warning','無法新增');return;}POLICE_VIOLATION_RULES.push([name,minutes]);document.getElementById('new-jail-rule-name').value='';document.getElementById('new-jail-rule-minutes').value='';renderAdminJailRules();}
+function addJailRule(){
+if(!ntpcMaintGuard('adminJail')){return;}
+if(!currentUser||currentUser.role!=='admin'){showToast('只有最高管理員可以修改刑期表。','warning','權限不足');return;}const name=document.getElementById('new-jail-rule-name')?.value.trim(),minutes=Number(document.getElementById('new-jail-rule-minutes')?.value);if(!name||!Number.isFinite(minutes)||minutes<0){showToast('請填寫條例名稱與有效刑期。','warning','資料不完整');return;}if(POLICE_VIOLATION_RULES.some(x=>x[0]===name)){showToast('此條例已存在。','warning','無法新增');return;}POLICE_VIOLATION_RULES.push([name,minutes]);document.getElementById('new-jail-rule-name').value='';document.getElementById('new-jail-rule-minutes').value='';renderAdminJailRules();}
 
 /* 函式：saveJailRules */
-async function saveJailRules(){if(!currentUser||currentUser.role!=='admin'){showToast('只有最高管理員可以更新刑期表。','warning','權限不足');return;}if(!policeJailRulesReady && policeJailRulesStatus!=='missing'){policeJailRulesUnavailable();return;}const next=POLICE_VIOLATION_RULES.map((_,i)=>[(document.getElementById(`jail-rule-name-${i}`)?.value||'').trim(),Number(document.getElementById(`jail-rule-min-${i}`)?.value)]).filter(x=>x[0]&&Number.isFinite(x[1])&&x[1]>=0);if(!next.length){showToast('至少保留一筆有效刑期規則。','warning','資料錯誤');return;}const seen=new Set();for(const x of next){if(seen.has(x[0])){showToast(`條例「${x[0]}」重複。`,'warning','資料錯誤');return;}seen.add(x[0]);}try{await fm.setDoc(fm.doc(db,'systemSettings','policeViolationRules'),{rules:next.map(([name,minutes])=>({name,minutes})),updatedAt:Date.now(),updatedBy:currentUser.account});try{localStorage.setItem('ntpc_police_violation_rules_v1',JSON.stringify(next));}catch(cacheError){console.warn('刑期表本機備份失敗：',cacheError);}POLICE_VIOLATION_RULES=next;appData.policeViolationRules=next.map(x=>[...x]);policeJailRulesReady=true;policeJailRulesStatus='ready';renderAdminJailRules();if(document.getElementById('modal-report')&&!document.getElementById('modal-report').classList.contains('hidden'))renderViolationOptions('report',getViolationSelection('report').violations);showSubmitSuccessAnimation('刑期表更新成功','警用案件刑期規則已更新。');}catch(e){showToast('刑期表更新失敗：'+e.message,'error','操作失敗');}}
+async function saveJailRules(){
+if(!ntpcMaintGuard('adminJail')){return;}
+if(!currentUser||currentUser.role!=='admin'){showToast('只有最高管理員可以更新刑期表。','warning','權限不足');return;}if(!policeJailRulesReady && policeJailRulesStatus!=='missing'){policeJailRulesUnavailable();return;}const next=POLICE_VIOLATION_RULES.map((_,i)=>[(document.getElementById(`jail-rule-name-${i}`)?.value||'').trim(),Number(document.getElementById(`jail-rule-min-${i}`)?.value)]).filter(x=>x[0]&&Number.isFinite(x[1])&&x[1]>=0);if(!next.length){showToast('至少保留一筆有效刑期規則。','warning','資料錯誤');return;}const seen=new Set();for(const x of next){if(seen.has(x[0])){showToast(`條例「${x[0]}」重複。`,'warning','資料錯誤');return;}seen.add(x[0]);}try{await fm.setDoc(fm.doc(db,'systemSettings','policeViolationRules'),{rules:next.map(([name,minutes])=>({name,minutes})),updatedAt:Date.now(),updatedBy:currentUser.account});try{localStorage.setItem('ntpc_police_violation_rules_v1',JSON.stringify(next));}catch(cacheError){console.warn('刑期表本機備份失敗：',cacheError);}POLICE_VIOLATION_RULES=next;appData.policeViolationRules=next.map(x=>[...x]);policeJailRulesReady=true;policeJailRulesStatus='ready';renderAdminJailRules();if(document.getElementById('modal-report')&&!document.getElementById('modal-report').classList.contains('hidden'))renderViolationOptions('report',getViolationSelection('report').violations);showSubmitSuccessAnimation('刑期表更新成功','警用案件刑期規則已更新。');}catch(e){showToast('刑期表更新失敗：'+e.message,'error','操作失敗');}}
 
 /* 【分類 10｜03 帳號、紀錄及監控】 管理帳號、登入裝置、封鎖、備忘、稽核、容量、同步健康及勤務監控。
    本段 38 個函式；可用下列函式名稱精準搜尋：
@@ -22331,13 +22739,19 @@ function renderAdminClocks(){
         }
 
 /* 函式：openAdminClockModal */
-function openAdminClockModal(status){if(!currentUser||currentUser.role!=='admin'){showToast('管理中心打卡僅限最高管理員。','warning','權限不足');return;}document.getElementById('admin-clock-status').value=status;document.getElementById('admin-clock-remark').value='';{const preview=document.getElementById('admin-clock-user-preview');preview.textContent=`${currentUser.name} (${currentUser.account})`;ntpcAvatarPrependToElement(preview,currentUser.account);}document.getElementById('modal-admin-clock').classList.remove('hidden');}
+function openAdminClockModal(status){
+if(!ntpcMaintGuard('adminClock')){return;}
+if(!currentUser||currentUser.role!=='admin'){showToast('管理中心打卡僅限最高管理員。','warning','權限不足');return;}document.getElementById('admin-clock-status').value=status;document.getElementById('admin-clock-remark').value='';{const preview=document.getElementById('admin-clock-user-preview');preview.textContent=`${currentUser.name} (${currentUser.account})`;ntpcAvatarPrependToElement(preview,currentUser.account);}document.getElementById('modal-admin-clock').classList.remove('hidden');}
 
 /* 函式：submitAdminClock */
-async function submitAdminClock(){if(!currentUser||currentUser.role!=='admin')return;const status=document.getElementById('admin-clock-status').value,remark=document.getElementById('admin-clock-remark').value.trim()||'無',now=Date.now(),id=`ADMCLK-${now}`,obj={id,account:currentUser.account,name:currentUser.name,status,remark,time:formatDateTime(now),timestamp:now};try{await fm.setDoc(fm.doc(db,'adminClocks',id),obj);appData.adminClocks.unshift({docId:id,...obj});closeModal('modal-admin-clock');recalculateDutyStatusCache();renderAdminClocks();renderAdminOverview();ntpcRefreshOwnDutyAfterWrite();showToast('管理中心打卡成功。','success','打卡成功');}catch(e){showToast('管理中心打卡失敗：'+e.message,'error','操作失敗');}}
+async function submitAdminClock(){
+if(!ntpcMaintGuard('adminClock')){return;}
+if(!currentUser||currentUser.role!=='admin')return;const status=document.getElementById('admin-clock-status').value,remark=document.getElementById('admin-clock-remark').value.trim()||'無',now=Date.now(),id=`ADMCLK-${now}`,obj={id,account:currentUser.account,name:currentUser.name,status,remark,time:formatDateTime(now),timestamp:now};try{await fm.setDoc(fm.doc(db,'adminClocks',id),obj);appData.adminClocks.unshift({docId:id,...obj});closeModal('modal-admin-clock');recalculateDutyStatusCache();renderAdminClocks();renderAdminOverview();ntpcRefreshOwnDutyAfterWrite();showToast('管理中心打卡成功。','success','打卡成功');}catch(e){showToast('管理中心打卡失敗：'+e.message,'error','操作失敗');}}
 
 /* 函式：deleteAdminClock */
-async function deleteAdminClock(id){if(!currentUser||currentUser.role!=='admin')return;if(!(await showConfirm('確定刪除此筆管理中心打卡紀錄嗎？','刪除管理中心打卡紀錄','確定刪除')))return;try{await fm.deleteDoc(fm.doc(db,'adminClocks',id));appData.adminClocks=appData.adminClocks.filter(x=>String(x.docId||x.id)!==String(id));recalculateDutyStatusCache();await ntpcAuditAfterMainWrite('刪除管理中心打卡紀錄',id);renderAdminClocks();renderAdminOverview();ntpcRefreshOwnDutyAfterWrite();showSubmitSuccessAnimation('移除成功','管理中心打卡紀錄已成功移除。');}catch(e){showToast('刪除失敗：'+e.message,'error','操作失敗');}}
+async function deleteAdminClock(id){
+if(!ntpcMaintGuard('adminClock')){return;}
+if(!currentUser||currentUser.role!=='admin')return;if(!(await showConfirm('確定刪除此筆管理中心打卡紀錄嗎？','刪除管理中心打卡紀錄','確定刪除')))return;try{await fm.deleteDoc(fm.doc(db,'adminClocks',id));appData.adminClocks=appData.adminClocks.filter(x=>String(x.docId||x.id)!==String(id));recalculateDutyStatusCache();await ntpcAuditAfterMainWrite('刪除管理中心打卡紀錄',id);renderAdminClocks();renderAdminOverview();ntpcRefreshOwnDutyAfterWrite();showSubmitSuccessAnimation('移除成功','管理中心打卡紀錄已成功移除。');}catch(e){showToast('刪除失敗：'+e.message,'error','操作失敗');}}
 
 /* 函式：saveMemo */
 async function saveMemo() {
@@ -23565,6 +23979,8 @@ async function ntpcV21PreviewProfileBorder(){
 
 /* 函式：ntpcV21SaveProfileBorder */
 async function ntpcV21SaveProfileBorder(){
+if(!ntpcMaintGuard('profile')){return;}
+
             if(!currentUser||!fm||!db){showToast('請先登入網站','warning');return;}
             const account=String(currentUser.account||''),value=ntpcV21CurrentBorderChoice();
             if(!ntpcV21CanUseProfileBorder(account,currentUser)||ntpcV21AllowedProfileBorder(account,currentUser,value)!==value){showToast('無法使用此檔案外框','warning');return;}
@@ -23667,6 +24083,8 @@ function ntpcV21PreviewFrame(){
 
 /* 函式：ntpcV21SaveMyFrame */
 async function ntpcV21SaveMyFrame(){
+if(!ntpcMaintGuard('profile')){return;}
+
             if(!currentUser||!db||!fm)return;
             const id=String(currentUser.account||''),selected=document.getElementById('ntpc-v21-my-frame')?.value||'none';
             if(!ntpcV21Eligible(id,currentUser)){showToast('目前帳號尚未取得動態頭像框使用權限','warning');return;}
@@ -24035,6 +24453,8 @@ function ntpcAvatarStatusText(user){return ntpcAvatarValue(user)?'已設定自�
 
 /* 函式：ntpcSaveOwnPhotoLink */
 async function ntpcSaveOwnPhotoLink(){
+if(!ntpcMaintGuard('profile')){return;}
+
             if(!currentUser||!fm||!db){showToast('請先登入網站後再修改頭像。','warning');return;}
             const input=document.getElementById('ntpc-my-avatar-input'),url=ntpcAvatarValidateForm(input?.value||'');
             if(url===null)return;
@@ -24412,6 +24832,8 @@ async function ntpcV2LoadMyPublicProfile(){
 
 /* 函式：ntpcV2SaveMyProfile */
 async function ntpcV2SaveMyProfile(){
+if(!ntpcMaintGuard('profile')){return;}
+
             if(!currentUser||!fm||!db){showToast('請先登入網站','warning');return;}
             const val=document.getElementById('ntpc-v2-bio').value;
             if(Array.from(val.trim()).length>100){showToast('自我介紹不可超過 100 字','warning');return;}
@@ -25583,6 +26005,12 @@ function ntpcHistoryToggle(kind){
             const mode=document.getElementById(`history-${kind}-mode`)?.value;
             document.getElementById(`history-${kind}-dates`)?.classList.toggle('hidden',mode!=='dates');
             document.getElementById(`history-${kind}-author-box`)?.classList.toggle('hidden',mode!=='author');
+            document.getElementById(`history-${kind}-number-box`)?.classList.toggle('hidden',mode!=='number');
+            if(mode!=='number'&&['jx-medical','jx-funeral','jx-hospital'].includes(kind)){
+                const search=document.getElementById(kind+'-search');
+                if(search?.dataset.jxExactSearch&&search.value===search.dataset.jxExactSearch)search.value='';
+                if(search)delete search.dataset.jxExactSearch;
+            }
             const next=document.getElementById(`history-${kind}-next`);
             if(next)next.classList.add('hidden');
         }
@@ -25604,6 +26032,11 @@ function ntpcHistorySelection(kind){
                 }
                 return {mode,start,end,key:`dates:${start}:${end}`};
             }
+            if(mode==='number'&&['jx-hospital','jx-medical','jx-funeral'].includes(kind)){
+                const number=jxNormalizeReportNumber(value('number'));
+                if(!number){showToast('請輸入完整有效的案件／紀錄編號。','warning','編號未填或格式錯誤');return null;}
+                return {mode,number,key:'number:'+number};
+            }
             if(mode==='author'){
                 const author=value('author'),field=value('author-type');
                 if(!author||author.length>100){showToast('請輸入完整的填寫人帳號或 RP 名稱。','warning','填寫人未填');return null;}
@@ -25615,7 +26048,9 @@ function ntpcHistorySelection(kind){
 /* 函式：ntpcHistoryQuery */
 function ntpcHistoryQuery(col,kind,criterion,last){
             const filters=[];
-            if(criterion.mode==='dates'){
+            if(criterion.mode==='number'){
+                filters.push(fm.where(fm.documentId(),'==',criterion.number));
+            }else if(criterion.mode==='dates'){
                 const dateField=kind==='jx-hospital'?'createdAt':'timestamp';
                 filters.push(fm.where(dateField,'>=',criterion.start),fm.where(dateField,'<',criterion.end),fm.orderBy(dateField,'desc'));
             }else{
@@ -25685,6 +26120,8 @@ async function loadMyPendingReportsOnDemand(){
 
 /* 函式：loadCaseReportsOnDemand */
 async function loadCaseReportsOnDemand(kind,more=false,force=false){
+if(ntpcMaintBlocked(...({'police':['policeReports'],'fire':['fireReports'],'ems':['fireReports'],'police-review':['policeReview'],'fire-review':['fireReview']}[kind]||[])))return false;
+
             if(!currentUser||!db||!fm)return false;
             const admin=getEffectiveRole(currentUser)==='admin';
             const police=admin||userHasUnit('police');
@@ -26527,6 +26964,8 @@ function ntpcDispatchStop(clear=false){
 
 /* 函式：ntpcDispatchShow */
 function ntpcDispatchShow(){
+if(!ntpcMaintGuard('adminDispatch')){return;}
+
             const el=document.getElementById('ntpc-dispatch-url');
             if(el&&!el.value)el.value=localStorage.getItem('ntpc_dispatch_worker_url')||'';
             if(ntpcDispatchUI.connected){ntpcDispatchRefresh();ntpcDispatchStartTimer();}
@@ -26562,6 +27001,8 @@ async function ntpcDispatchRequest(path,method='GET',data){
 
 /* 函式：ntpcDispatchConnect */
 async function ntpcDispatchConnect(){
+if(!ntpcMaintGuard('adminDispatch')){return;}
+
             if(!canUseManagementDispatch(currentUser)){
                 showToast('僅限管理中心人員使用智慧派遣。','warning','權限不足');return;
             }
@@ -26585,6 +27026,8 @@ function ntpcDispatchStartTimer(){
 
 /* 函式：ntpcDispatchRefresh */
 async function ntpcDispatchRefresh(){
+if(ntpcMaintBlocked('adminDispatch')){return;}
+
             if(!ntpcDispatchUI.connected||!ntpcDispatchActive()||ntpcDispatchUI.fetching)return;
             ntpcDispatchUI.fetching=true;
             try{ntpcDispatchRender(await ntpcDispatchRequest('/api/state'));}
@@ -26640,6 +27083,8 @@ function ntpcDispatchRender(state){
 
 /* 函式：ntpcDispatchMutation */
 async function ntpcDispatchMutation(path,body){
+if(!ntpcMaintGuard('adminDispatch')){return;}
+
             if(!ntpcDispatchUI.connected||!ntpcDispatchActive())return;
             try{await ntpcDispatchRequest(path,'POST',body);await ntpcDispatchRefresh();}
             catch(e){showToast('智慧派遣操作失敗：'+e.message,'error','操作失敗');}
@@ -26924,6 +27369,8 @@ async function renderERLCConfigStatus(){
 
 /* 函式：setERLCServerStatus */
 async function setERLCServerStatus(isOpen){
+if(!ntpcMaintGuard('adminERLC')){return;}
+
             if(!ntpcCanConfigureIntegrations(currentUser)){showToast('只有管理中心最高管理員可以設定 ER:LC 伺服器狀況。','warning','權限不足');return;}
             try{
                 const ref=fm.doc(db,'systemSettings','erlcIntegration');
@@ -26946,6 +27393,8 @@ async function setERLCServerStatus(isOpen){
 
 /* 函式：saveERLCConfig */
 async function saveERLCConfig(){
+if(!ntpcMaintGuard('adminERLC')){return;}
+
             if(!ntpcCanConfigureIntegrations(currentUser)){showToast('只有管理中心最高管理員可以設定 ER:LC。','warning','權限不足');return;}
             const key=String(document.getElementById('erlc-server-key-input')?.value||'').trim();
             const serverId=String(document.getElementById('erlc-server-id-input')?.value||'').trim();
@@ -26967,6 +27416,8 @@ async function saveERLCConfig(){
 
 /* 函式：clearERLCConfig */
 async function clearERLCConfig(){
+if(!ntpcMaintGuard('adminERLC')){return;}
+
             if(!ntpcCanConfigureIntegrations(currentUser))return;
             if(!(await showConfirm('確定要停用 ER:LC 整合設定嗎？','停用 ER:LC','確定停用')))return;
             try{await fm.setDoc(fm.doc(db,'systemSettings','erlcIntegration'),{configured:false,serverKey:'',serverId:'',serverOpen:false,serverOpenChangedAt:Date.now(),updatedAt:Date.now(),updatedBy:currentUser.account},{merge:true});try{await fm.setDoc(fm.doc(db,'siteState','ntpcServerStatus'),{serverOpen:false,changedAt:Date.now(),changedBy:String(currentUser.account||'')},{merge:true});}catch(e){console.warn('公開開服狀態同步失敗',e);}
@@ -27297,6 +27748,7 @@ function switchTab(tabId) {
             
             const targetTab = document.getElementById(`tab-${tabId}`);
             if (targetTab) targetTab.classList.remove('hidden');
+            if(tabId==='academy'&&ntpcMaintBlocked('academy')){ntpcMaintApply();return;}
 
             const activeNav = document.getElementById(`nav-${tabId}`);
             if (activeNav) {
@@ -27503,6 +27955,160 @@ function showSubmitSuccessAnimation(title='送出成功', message='案件資料�
                 if (token === submitSuccessToken) hideSubmitSuccessAnimation();
             }, 1450);
         }
+/* 【分類 14｜開發者專區｜JS】 維修鎖定：雲端設定、功能對應及開發者復原登入 */
+var ntpcMaintState;
+function ntpcMaint(){
+    return ntpcMaintState || (ntpcMaintState={locks:{},ready:null,unsubscribe:null,loaded:false,error:'',recovery:false,taps:0,lastTap:0,draftDirty:false,cleanup:null,busy:false});
+}
+function ntpcMaintGroups(){return {
+    '網站與個人功能':{site:'整個勤務網站',official:'官網',login:'登入功能',profile:'個人檔案自訂',academy:'專生系統'},
+    '警察':{policeClock:'打卡（含時數）',policeReports:'案件報告（所有報告）',policeReview:'審核系統',policePunish:'獎懲系統',policeCitizen:'市民身分查詢',policeVehicles:'車輛資訊查詢',policeWanted:'通緝查詢',policeRadio:'無線電功能'},
+    '消防':{fireClock:'打卡（含時數）',fireReports:'案件報告（含 EMS）',fireReview:'審核系統',firePunish:'獎懲系統'},
+    '嘉蕭集團':{jxReports:'案件報告（含醫院紀錄）',jxClock:'打卡（含時數）',jxReview:'審核系統'},
+    '管理中心':{adminDispatch:'智慧派遣中心',adminBot:'Bot 控制台',adminAnnouncements:'發布公告',adminClock:'打卡',adminJail:'警用案件刑期表',adminERLC:'ER:LC 即時整合'}
+};}
+function ntpcMaintIsDev(){return !!currentUser && ntpcV21IsDeveloper(currentUser.account);}
+function ntpcMaintBlocked(...keys){return !ntpcMaintIsDev() && (ntpcMaint().locks.site===true || keys.some(k=>ntpcMaint().locks[k]===true));}
+function ntpcMaintLoginRestricted(account){return !ntpcV21IsDeveloper(account) && (ntpcMaint().locks.site===true || ntpcMaint().locks.login===true);}
+function ntpcMaintIcon(){return '<svg viewBox="0 0 64 64" width="55" height="55" fill="none" aria-hidden="true"><path d="M32 5 59 53H5L32 5Z" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M32 22v14" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="44" r="2.8" fill="currentColor"/></svg>';}
+function ntpcMaintNotice(){return ntpcMaintIcon()+'<span>功能目前維修中暫停開放</span>';}
+function ntpcMaintWarn(){const e=document.getElementById('ntpc-maint-feature');if(e)e.hidden=false;}
+function ntpcMaintGuard(...keys){if(!ntpcMaintBlocked(...keys))return true;ntpcMaintWarn();return false;}
+function ntpcMaintPanelMap(){return {
+ 'police-sub-reports':'policeReports','police-sub-review':'policeReview','police-sub-punishments':'policePunish','police-sub-clocks':'policeClock','police-sub-hours':'policeClock','police-sub-citizen':'policeCitizen','police-sub-vehicles':'policeVehicles','police-sub-wanted':'policeWanted','police-sub-radio':'policeRadio',
+ 'fire-sub-reports':'fireReports','fire-sub-ems':'fireReports','fire-sub-review':'fireReview','fire-sub-punishments':'firePunish','fire-sub-clocks':'fireClock','fire-sub-hours':'fireClock',
+ 'jx-sub-hospital':'jxReports','jx-sub-medical':'jxReports','jx-sub-funeral':'jxReports','jx-sub-review':'jxReview','jx-sub-clocks':'jxClock','jx-sub-hours':'jxClock',
+ 'admin-sub-dispatch':'adminDispatch','admin-sub-bot-console':'adminBot','admin-sub-announcements':'adminAnnouncements','admin-sub-clock':'adminClock','admin-sub-jail-rules':'adminJail','admin-sub-erlc':'adminERLC','ntpc-v21-personal-panel':'profile','tab-academy':'academy'};
+}
+function ntpcMaintDept(dept,kind){return (dept==='fire'||dept==='ems'?'fire':dept==='jiaxiao'||dept==='jx'?'jx':dept==='admin'?'admin':'police')+kind;}
+function ntpcMaintCollectionKeys(c){
+ const map={policeReports:['policeReports'],policePendingReports:['policeReports','policeReview'],fireReports:['fireReports'],firePendingReports:['fireReports','fireReview'],emsReports:['fireReports'],emsPendingReports:['fireReports','fireReview'],wantedRecords:['policeWanted'],wantedPendingRecords:['policeWanted','policeReview'],policeTrafficTickets:['policeReports'],citizenRecords:['policeCitizen'],vehicleRecords:['policeVehicles'],policePunishments:['policePunish'],firePunishments:['firePunish'],policeClocks:['policeClock'],fireClocks:['fireClock'],adminClocks:['adminClock'],jiaxiaoClocks:['jxClock'],academyReportsV138:['academy']};
+ return map[c]||(String(c).startsWith('jiaxiao')?(String(c).includes('Pending')?['jxReports','jxReview']:['jxReports']):[]);
+}
+function ntpcMaintLookup(type){return ({citizen:'policeCitizen',vehicles:'policeVehicles',wanted:'policeWanted'})[type];}
+function ntpcMaintModal(id,...keys){let el=document.getElementById(id);if(el)el.dataset.ntpcMaintKeys=keys.filter(Boolean).join(' ');}
+function ntpcMaintApply(){
+ const s=ntpcMaint(), dev=ntpcMaintIsDev(), official=document.getElementById('ntpc-about-site'), login=document.getElementById('modal-login'), overlay=document.getElementById('ntpc-maint-global');
+ if(!overlay)return;
+ for(const [id,key] of Object.entries(ntpcMaintPanelMap())){
+  const p=document.getElementById(id);if(!p)continue;
+  let note=document.getElementById('ntpc-maint-note-'+id);
+  if(!note){note=document.createElement('div');note.id='ntpc-maint-note-'+id;note.className='ntpc-maint-note';note.innerHTML=ntpcMaintNotice();p.insertAdjacentElement('afterend',note);}
+  p.toggleAttribute('data-ntpc-maint-locked',!dev&&s.locks[key]===true);
+  if('inert' in p){if(p.hasAttribute('data-ntpc-maint-locked')){if(!p.inert){p.inert=true;p.dataset.ntpcMaintInert='1';}}else if(p.dataset.ntpcMaintInert){p.inert=false;delete p.dataset.ntpcMaintInert;}}
+ }
+ const officialOpen=!!official&&!official.hidden;
+ const siteLocked=!dev&&s.locks.site===true, officialLocked=!dev&&s.locks.official===true;
+ const loginOpen=!!login&&!login.classList.contains('hidden');
+ const mode=officialOpen&&officialLocked?'official':!officialOpen&&siteLocked?'site':!officialOpen&&!dev&&s.locks.login===true&&loginOpen&&!s.recovery?'login':'';
+ if(!loginOpen)s.recovery=false;
+ overlay.hidden=!mode;overlay.dataset.mode=mode;
+ document.getElementById('ntpc-maint-global-text').textContent=mode==='login'?'功能目前維修中暫停開放':'網站目前維修中暫停開放';
+ document.getElementById('ntpc-maint-return').hidden=mode!=='official';
+ document.getElementById('ntpc-maint-login-recovery').hidden=mode!=='login';
+ document.getElementById('ntpc-maint-login-cancel').hidden=mode!=='login';
+ document.getElementById('ntpc-maint-icon').disabled=mode!=='site';
+ document.body.classList.toggle('ntpc-maint-recovery',!!s.recovery&&loginOpen&&!officialOpen);
+ if(siteLocked&&!officialOpen&&!s.recovery&&loginOpen)login.classList.add('hidden');
+ for(const m of document.querySelectorAll('[data-ntpc-maint-keys]')){
+   if(!m.classList.contains('hidden')&&ntpcMaintBlocked(...m.dataset.ntpcMaintKeys.split(' ')))m.classList.add('hidden');
+ }
+ const radioLocked=ntpcMaintBlocked('policeRadio'), dispatchLocked=ntpcMaintBlocked('adminDispatch');
+ if(radioLocked&&!s.radioLocked&&typeof ntpcV22RadioLeave==='function')try{ntpcV22RadioLeave();}catch(_){}
+ if(dispatchLocked&&!s.dispatchLocked&&typeof ntpcDispatchStop==='function')try{ntpcDispatchStop(true);}catch(_){}
+ if(!radioLocked&&s.radioLocked&&currentUser)window.ntpcV22RadioEnableAutoJoin?.();
+ s.radioLocked=radioLocked;s.dispatchLocked=dispatchLocked;
+ if(!dev){for(const root of document.querySelectorAll('[id^="ntpc-prosecutor-"]')){const select=root.querySelector('[data-prosecutor-collection]');if(select&&ntpcMaintBlocked(...ntpcMaintCollectionKeys(select.value))){const state=typeof ntpcProsecutorSessions!=='undefined'&&ntpcProsecutorSessions.get(root.id.replace('ntpc-prosecutor-',''));if(state&&Array.isArray(state.rows)){state.rows=[];state.hasMore=false;}root.querySelector('[data-prosecutor-records]')?.replaceChildren();const status=root.querySelector('[data-prosecutor-status]');if(status)status.textContent='功能目前維修中暫停開放';}}}
+ ntpcMaintRenderSettings();
+}
+function ntpcMaintAccept(data){const s=ntpcMaint();const locks={};for(const group of Object.values(ntpcMaintGroups()))for(const k of Object.keys(group))locks[k]=data?.locks?.[k]===true;s.locks=locks;s.loaded=true;s.error='';ntpcMaintApply();}
+function ntpcMaintenanceReady(){
+ const s=ntpcMaint();if(s.ready&&!s.error)return s.ready;if(s.ready&&s.error){try{s.unsubscribe?.();}catch(_){}s.ready=null;}if(!fm||!db)return Promise.resolve(false);
+ const ref=fm.doc(db,'systemSettings','maintenanceLocksV1');
+ s.ready=(async()=>{try{const snap=await fm.getDoc(ref);ntpcMaintAccept(snap.exists()?snap.data():{});return true;}catch(e){s.error='無法讀取維修設定：'+(e.code||e.message);ntpcMaintRenderSettings();return false;}})();
+ try{s.unsubscribe=fm.onSnapshot(ref,snap=>ntpcMaintAccept(snap.exists()?snap.data():{}),e=>{s.error='維修設定同步失敗：'+(e.code||e.message);ntpcMaintRenderSettings();});}catch(e){s.error=String(e.message||e);}
+ return s.ready;
+}
+function ntpcMaintRenderSettings(){
+ const root=document.getElementById('ntpc-maint-switches'),status=document.getElementById('ntpc-maint-status');if(!root||!status)return;
+ const s=ntpcMaint();if(!root.children.length){for(const [title,group] of Object.entries(ntpcMaintGroups())){const section=document.createElement('div');section.className='rounded-xl border border-slate-700 p-3 space-y-2';const heading=document.createElement('div');heading.className='font-semibold text-amber-200';heading.textContent=title;section.append(heading);for(const [key,label] of Object.entries(group)){const row=document.createElement('label');row.className='flex items-center justify-between gap-3 text-sm py-1';const name=document.createElement('span');name.textContent=label;const input=document.createElement('input');input.type='checkbox';input.className='accent-amber-500 w-5 h-5';input.dataset.lockKey=key;input.addEventListener('change',()=>{s.draftDirty=true;status.textContent='尚未儲存變更。勾選代表上鎖。';});row.append(name,input);section.append(row);}root.append(section);}}
+ if(!s.draftDirty)for(const input of root.querySelectorAll('[data-lock-key]'))input.checked=s.locks[input.dataset.lockKey]===true;
+ status.textContent=s.error||(s.draftDirty?'尚未儲存變更。':s.loaded?'已同步雲端維修設定。勾選代表上鎖。':'正在讀取雲端維修設定…');
+ document.getElementById('ntpc-maint-save').disabled=!ntpcMaintIsDev()||!s.loaded||!!s.error||!!s.saving;
+}
+async function ntpcMaintSave(){
+ const s=ntpcMaint();if(!ntpcMaintIsDev()||!s.loaded||s.error||s.saving)return;
+ const account=currentUser.account,locks={};for(const input of document.querySelectorAll('#ntpc-maint-switches [data-lock-key]'))locks[input.dataset.lockKey]=input.checked;
+ if(!(await showConfirm('確定套用維修設定？所有非指定開發者帳號將即時受到限制。','儲存維修設定','套用')))return;
+ if(!ntpcMaintIsDev()||currentUser.account!==account)return;
+ s.saving=true;ntpcMaintRenderSettings();try{await fm.setDoc(fm.doc(db,'systemSettings','maintenanceLocksV1'),{locks,updatedAt:Date.now(),updatedBy:account});s.draftDirty=false;ntpcMaintAccept({locks});showToast('維修設定已儲存。','success');}catch(e){showToast('儲存維修設定失敗：'+(e.code||e.message),'error');}finally{s.saving=false;ntpcMaintRenderSettings();}
+}
+function ntpcMaintRecovery(){const s=ntpcMaint();s.recovery=true;document.getElementById('modal-login')?.classList.remove('hidden');ntpcMaintApply();}
+function ntpcMaintTap(){const s=ntpcMaint();if(document.getElementById('ntpc-maint-global').dataset.mode!=='site')return;const now=Date.now();s.taps=now-s.lastTap>2000?1:s.taps+1;s.lastTap=now;if(s.taps>=10){s.taps=0;ntpcMaintRecovery();}}
+function ntpcMaintInit(){
+ const icon=document.getElementById('ntpc-maint-icon');if(!icon||icon.dataset.bound)return;icon.dataset.bound='1';icon.innerHTML=ntpcMaintIcon();document.getElementById('ntpc-maint-feature-content').innerHTML=ntpcMaintNotice();
+ const fixed={'modal-police-document-choice':'policeReports','modal-police-traffic':'policeReports','modal-police-interview':'policeReports','modal-police-forensic':'policeReports','modal-ems-report':'fireReports','modal-ems-detail':'fireReports','modal-punishment':'policePunish','modal-punishment-detail':'policePunish','modal-fire-punishment':'firePunish','modal-jx-clock':'jxClock','modal-jx-hospital':'jxReports','modal-jx-checkout':'jxReports','modal-jx-report':'jxReports','modal-jx-view':'jxReports','modal-jx-reject':'jxReview','modal-admin-clock':'adminClock','modal-academy-wanted':'academy','modal-academy-wanted-detail':'academy','modal-academy-code-management':'academy'};
+ for(const [id,key] of Object.entries(fixed))ntpcMaintModal(id,key);
+ const quick={'police-clock-modal-btn':'policeClock','police-retro-clock-modal-btn':'policeClock','police-punish-modal-btn':'policePunish','police-report-modal-btn':'policeReports','fire-clock-modal-btn':'fireClock','fire-retro-clock-modal-btn':'fireClock','fire-punish-modal-btn':'firePunish','fire-report-modal-btn':'fireReports','fire-ems-modal-btn':'fireReports','jx-clock-modal-btn':'jxClock','jx-hospital-modal-btn':'jxReports','jx-report-create-actions':'jxReports'};
+ for(const [id,key] of Object.entries(quick)){const el=document.getElementById(id);if(el)el.dataset.ntpcMaintAction=key;}
+ document.addEventListener('click',e=>{const overlay=document.getElementById('ntpc-maint-global');if(overlay&&!overlay.hidden&&!overlay.contains(e.target)&&!document.getElementById('ntpc-maint-feature')?.contains(e.target)&&!(ntpcMaint().recovery&&e.target.closest?.('#modal-login,#site-agreement-modal,#app-confirm-overlay,#toast-container'))){e.preventDefault();e.stopImmediatePropagation();return;}const el=e.target.closest?.('[data-ntpc-maint-action]');if(el&&!ntpcMaintGuard(el.dataset.ntpcMaintAction)){e.preventDefault();e.stopImmediatePropagation();}},true);
+ document.addEventListener('submit',e=>{const modal=e.target.closest?.('[data-ntpc-maint-keys]');if(modal&&ntpcMaintBlocked(...modal.dataset.ntpcMaintKeys.split(' '))){e.preventDefault();e.stopImmediatePropagation();ntpcMaintWarn();}},true);
+ const observer=new MutationObserver(()=>ntpcMaintApply());for(const id of ['modal-login','ntpc-about-site']){const el=document.getElementById(id);if(el)observer.observe(el,{attributes:true,attributeFilter:[id==='modal-login'?'class':'hidden']});}
+ ntpcMaintCleanupInit();ntpcMaintApply();void ntpcMaintenanceReady();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ntpcMaintInit,{once:true});else setTimeout(ntpcMaintInit,0);
+window.addEventListener('firebase-ready',()=>setTimeout(()=>void ntpcMaintenanceReady(),0));
+/* 【分類 14｜開發者專區｜JS】 分類式資料清理：日期、預覽、二次確認及逐批交易 */
+function ntpcMaintCleanupCatalog(){return [
+ ['Discord 通知佇列','discordNotificationQueue',['createdAt','timestamp']],['ER:LC 即時警示紀錄','erlcLiveAlerts',['createdAt','timestamp']],['帳號資料變更申請','credentialChangeRequests',['createdAt','timestamp']],['操作紀錄','adminLogs',['timestamp','time']],['登入紀錄','loginSessions',['loginAt']],['登入失敗紀錄','loginFailures',['lastAttempt','lastFailedAt','timestamp','updatedAt']],['封鎖裝置紀錄','blockedDevices',['blockedAt','timestamp','createdAt']],
+ ['公告','announcements',['timestamp','createdAt']],['網站更新紀錄','siteVersions',['createdAt','timestamp']],['意見回報','feedbackReports',['timestamp','createdAt']],['常見問題回報','faqIssues',['timestamp','createdAt']],['交接紀錄','dutyHandoverNotes',['timestamp','createdAt']],['報告通知','reportNotifications',['timestamp','createdAt']],['管理中心打卡','adminClocks',['timestamp','clockIn','createdAt']],
+ ...Object.entries(NTPC_PROSECUTOR_COLLECTIONS).filter(([k])=>k!=='dashboard').flatMap(([k,rows])=>rows.map(([name,col])=>[name,col,col==='academyReportsV138'?['submittedAt','createdAt']:col==='jiaxiaoHospitalLedger'?['revenueAt','createdAt']:['timestamp','createdAt','submittedAt','clockIn','date']]))
+ ];} 
+function ntpcMaintCleanupInit(){const el=document.getElementById('ntpc-clean-category');if(!el||el.options.length>1)return;for(const [name,col] of ntpcMaintCleanupCatalog()){const o=document.createElement('option');o.value=col;o.textContent=name+'（'+col+'）';el.append(o);}}
+function ntpcMaintCleanStatus(text){document.getElementById('ntpc-clean-status').textContent=text;}
+function ntpcMaintCleanInvalidate(){const s=ntpcMaint();s.cleanup=null;document.getElementById('ntpc-clean-delete').disabled=true;if(!s.busy)ntpcMaintCleanStatus('請先預覽；尚未刪除任何資料。');}
+function ntpcMaintCleanSpec(){
+ const col=document.getElementById('ntpc-clean-category').value,mode=document.getElementById('ntpc-clean-mode').value,entry=ntpcMaintCleanupCatalog().find(x=>x[1]===col);
+ if(!entry)throw Error('請選擇資料類別。');
+ let start=0,end=0,id='';
+ if(mode==='range'){const a=document.getElementById('ntpc-clean-from').value,b=document.getElementById('ntpc-clean-to').value;if(!a||!b||a>b)throw Error('請輸入有效的開始與結束日期。');start=Date.parse(a+'T00:00:00+08:00');end=Date.parse(b+'T00:00:00+08:00')+86400000;if(!Number.isFinite(start)||!Number.isFinite(end))throw Error('日期無效。');}
+ else if(mode==='id'){id=document.getElementById('ntpc-clean-id').value.trim();if(!id||id.includes('/'))throw Error('請輸入完整文件 ID，不可含斜線。');}
+ else if(mode!=='all')throw Error('未知清理範圍。');
+ return {col,mode,start,end,id,label:entry[0],fields:entry[2]};
+}
+function ntpcMaintCleanDate(v){if(v==null||v==='')return NaN;if(typeof v?.toMillis==='function')return v.toMillis();if(typeof v==='number')return v>1e12?v:v>1e9?v*1000:NaN;if(typeof v==='string'){if(/^\d{10,13}$/.test(v))return ntpcMaintCleanDate(Number(v));const m=v.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);if(m)return Date.parse(m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')+'T'+(m[4]||'00').padStart(2,'0')+':'+(m[5]||'00')+':'+(m[6]||'00')+'+08:00');return Date.parse(v);}return NaN;}
+function ntpcMaintCleanMatch(data,spec){if(spec.mode!=='range')return true;for(const f of spec.fields){const t=ntpcMaintCleanDate(data[f]);if(Number.isFinite(t))return t>=spec.start&&t<spec.end;}return false;}
+function ntpcMaintCleanSignature(data){return JSON.stringify(data,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);}
+async function ntpcMaintCleanPreview(){
+ const s=ntpcMaint();if(!ntpcMaintIsDev()||!fm||!db||s.busy)return;
+ ntpcMaintCleanInvalidate();let spec;try{spec=ntpcMaintCleanSpec();}catch(e){ntpcMaintCleanStatus(e.message);return;}
+ s.busy=true;const operator=currentUser.account,rows=[];let scanned=0;ntpcMaintCleanStatus('正在預覽，僅讀取資料，不會刪除…');
+ try{const col=fm.collection(db,spec.col);if(spec.mode==='id'){const d=await fm.getDoc(fm.doc(db,spec.col,spec.id));if(d.exists())rows.push({id:d.id,signature:ntpcMaintCleanSignature(d.data())});scanned=1;}
+ else{let last=null;while(true){if(!ntpcMaintIsDev()||currentUser.account!==operator)throw Error('開發者登入狀態已變更。');const indexed=spec.mode==='range'&&['adminLogs','loginSessions'].includes(spec.col);const args=indexed?[fm.where(spec.fields[0],'>=',spec.start),fm.where(spec.fields[0],'<',spec.end),fm.orderBy(spec.fields[0]),fm.limit(200)]:[fm.orderBy(fm.documentId()),fm.limit(200)];if(last)args.push(fm.startAfter(last));const snap=await fm.getDocs(fm.query(col,...args));scanned+=snap.size;if(scanned>10000)throw Error('類別超過單次掃描上限 10,000 筆，請使用文件 ID 清理或由資料庫管理介面分批處理。');for(const d of snap.docs){const data=d.data();if(ntpcMaintCleanMatch(data,spec))rows.push({id:d.id,signature:ntpcMaintCleanSignature(data)});}if(rows.length>5000)throw Error('符合條件超過 5,000 筆；請縮小日期區間或指定文件 ID。');if(snap.size<200)break;last=snap.docs[snap.docs.length-1];}}
+ if(!ntpcMaintIsDev()||currentUser.account!==operator||JSON.stringify(spec)!==JSON.stringify(ntpcMaintCleanSpec()))throw Error('條件或登入狀態已變更，請重新預覽。');
+ s.cleanup={spec,rows,operator,at:Date.now()};document.getElementById('ntpc-clean-delete').disabled=!rows.length;ntpcMaintCleanStatus('預覽完成：符合 '+rows.length+' 筆（掃描 '+scanned+' 筆）。日期無法辨識的文件不會列入日期清理。尚未刪除資料。');
+ }catch(e){ntpcMaintCleanStatus('預覽失敗：'+(e.code||e.message));}finally{s.busy=false;}
+}
+async function ntpcMaintCleanDelete(){
+ const s=ntpcMaint(),p=s.cleanup;if(!p||s.busy||!ntpcMaintIsDev()||currentUser.account!==p.operator||!p.rows.length)return;
+ if(Date.now()-p.at>600000){ntpcMaintCleanInvalidate();ntpcMaintCleanStatus('預覽已過期，請重新預覽。');return;}
+ s.busy=true;document.getElementById('ntpc-clean-delete').disabled=true;let deleted=0,skipped=0,audit=null;
+ try{
+ if(!(await showConfirm('即將永久刪除「'+p.spec.label+'」共 '+p.rows.length+' 筆已預覽資料。此操作無法復原且不會連帶刪除關聯資料。','資料庫刪除確認','繼續')))return;
+ if(!(await showConfirm('再次確認：已備份需要保留的資料，確定刪除 '+p.rows.length+' 筆？','最後確認','永久刪除')))return;
+ if(!ntpcMaintIsDev()||currentUser.account!==p.operator||s.cleanup!==p||JSON.stringify(p.spec)!==JSON.stringify(ntpcMaintCleanSpec()))throw Error('操作條件已變更。');
+ const now=Date.now();audit=fm.doc(db,'adminLogs','dev-clean-'+now+'-'+Math.random().toString(36).slice(2,10));
+ await fm.setDoc(audit,{id:audit.id,action:'開發者資料清理',operator:p.operator,target:p.spec.col,detail:'準備清理 '+p.rows.length+' 筆；'+p.spec.mode,time:new Date(now).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}),timestamp:now,operation:'delete'});
+ for(let i=0;i<p.rows.length;i+=40){
+  if(!ntpcMaintIsDev()||currentUser.account!==p.operator||s.cleanup!==p)throw Error('登入或條件已變更，已停止後續批次。');
+  const batch=p.rows.slice(i,i+40);
+  const result=await fm.runTransaction(db,async tx=>{const docs=await Promise.all(batch.map(r=>tx.get(fm.doc(db,p.spec.col,r.id))));let n=0;for(let j=0;j<docs.length;j++){const d=docs[j];if(d.exists()&&ntpcMaintCleanSignature(d.data())===batch[j].signature){tx.delete(d.ref);n++;}}return n;});
+  deleted+=result;skipped+=batch.length-result;ntpcMaintCleanStatus('已刪除 '+deleted+' 筆；略過已變更或已不存在 '+skipped+' 筆。');
+ }
+ ntpcMaintCleanStatus('清理完成：刪除 '+deleted+' 筆，略過 '+skipped+' 筆。操作紀錄已保留。請重新整理相關分頁。');
+ }catch(e){ntpcMaintCleanStatus('清理停止：已刪除 '+deleted+' 筆，略過 '+skipped+' 筆；'+(e.code||e.message));}
+ finally{if(audit)try{await fm.updateDoc(audit,{detail:'預覽 '+p.rows.length+' 筆；實際刪除 '+deleted+' 筆；略過 '+skipped+' 筆。'});}catch(e){console.warn('清理稽核結果寫入失敗',e);}s.busy=false;s.cleanup=null;document.getElementById('ntpc-clean-delete').disabled=true;}
+}
 </script>
 
     <!-- 專生考核：通緝模擬完全獨立於正式通緝發布，不觸發任何雲端寫入或通知 -->
@@ -27784,7 +28390,7 @@ function showSubmitSuccessAnimation(title='送出成功', message='案件資料�
         </form></div>
       </div>
     </div>
-    <!-- 【分類 08｜嘉蕭／民間｜HTML】 民間案件詳情；定位：modal-jx-view --><div id="modal-jx-view" class="fixed inset-0 z-[65] bg-slate-950/85 hidden flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-label="嘉蕭報告明細"><div class="bg-slate-900 border border-teal-500/25 rounded-3xl w-full max-w-3xl max-h-[93dvh] flex flex-col overflow-hidden"><div class="p-5 border-b border-slate-800 flex items-center justify-between"><h3 class="font-bold text-white">嘉蕭報告明細</h3><button onclick="document.getElementById('modal-jx-view').classList.add('hidden')" class="p-2 text-white">✕</button></div><div id="jx-view-content" class="p-5 overflow-y-auto space-y-4"></div></div></div>
+    <!-- 【分類 08｜嘉蕭／民間｜HTML】 民間案件詳情；定位：modal-jx-view --><div id="modal-jx-view" class="fixed inset-0 z-[65] bg-slate-950/85 hidden flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-label="嘉蕭報告明細"><div class="bg-slate-900 border border-teal-500/25 rounded-3xl w-full max-w-3xl max-h-[93dvh] flex flex-col overflow-hidden"><div class="p-5 border-b border-slate-800 flex items-center justify-between"><h3 class="font-bold text-white">嘉蕭報告明細</h3><button onclick="document.getElementById('modal-jx-view').classList.add('hidden')" class="p-2 text-white">✕</button></div><div id="jx-view-content" class="p-5 overflow-y-auto space-y-4"></div><div class="shrink-0 px-5 py-3 border-t border-slate-800"><button type="button" onclick="ntpcCopyReportForDiscord('jx')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"><i class="fa-solid fa-copy mr-1"></i>複製</button></div></div></div>
     <!-- 【分類 09｜專生系統｜HTML】 專生代碼管理；定位：modal-academy-code-management --><div id="modal-academy-code-management" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden flex items-center justify-center p-4"><div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-hidden shadow-2xl"><div class="flex items-center justify-between p-5 border-b border-slate-800"><div><h3 class="text-xl font-bold text-white"><i class="fa-solid fa-list-check text-indigo-400 mr-2"></i>專生考核代碼管理</h3><p class="text-xs text-slate-500 mt-1">管理層可查看與刪除雲端考核代碼。</p></div><button class="close-modal-btn text-slate-400 hover:text-white p-2" data-modal="modal-academy-code-management"><i class="fa-solid fa-xmark text-lg"></i></button></div><div id="management-academy-code-list" class="p-5 grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto max-h-[75vh]"></div></div></div>
 
     <!-- 【分類 10｜管理中心｜HTML】 管理中心打卡；定位：modal-admin-clock --><div id="modal-admin-clock" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4"><div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl"><div class="flex justify-between items-center"><h3 class="text-xl font-bold text-white"><i class="fa-solid fa-business-time text-purple-400 mr-2"></i>管理中心打卡</h3><button class="close-modal-btn text-slate-400 hover:text-white p-2" data-modal="modal-admin-clock"><i class="fa-solid fa-xmark"></i></button></div><div class="bg-slate-950 border border-slate-800 rounded-2xl p-4"><div class="text-xs text-slate-500">目前管理員</div><div id="admin-clock-user-preview" class="mt-1 font-bold text-white">--</div></div><div><label class="block text-xs font-semibold text-slate-400 mb-2">打卡狀態</label><select id="admin-clock-status" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white"><option value="上班">上班</option><option value="下班">下班</option></select></div><div><label class="block text-xs font-semibold text-slate-400 mb-2">備註（可選）</label><textarea id="admin-clock-remark" rows="3" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white" placeholder="例如：晚間值勤、臨時加班"></textarea></div><button id="submit-admin-clock-btn" class="w-full bg-purple-600 hover:bg-purple-500 text-white py-3 rounded-xl font-semibold">確認打卡</button></div></div>
@@ -28786,6 +29392,8 @@ async function ntpcFeedbackNotifyManagement(report) {
   }
   function forensicSummary(rec){ return `【刑事鑑定紀錄表｜RP 模擬】\n案名：${rec.subject}\n勘察時間：${rec.date} ${rec.time}\n地點：${rec.location}\n證物數量：${rec.evidence.length} 項\n勘察人員：${rec.officer}`; }
   window.openPoliceForensicForm = function(existing=null){
+if(!ntpcMaintGuard(academyPoliceMode()?'academy':'policeReports'))return;ntpcMaintModal('modal-police-forensic',academyPoliceMode()?'academy':'policeReports');
+
     const academyMode=academyPoliceMode();
     if(!academyMode && (!currentUser || (!userHasUnit('police') && getEffectiveRole(currentUser)!=='admin'))){ showToast('沒有警務文件建立權限。','warning'); return; }
     if(existing && !academyMode){
@@ -28810,6 +29418,8 @@ async function ntpcFeedbackNotifyManagement(report) {
     const epoch=++ntpcReportReservationEpoch; ntpcActiveReportReservation=null; badge.value='正在查詢預計編號…'; btn.disabled=true; btn.textContent='正在查詢預計編號…'; ntpcPreviewNextCaseNumber('police').then(num=>{ if(epoch!==ntpcReportReservationEpoch||modal.classList.contains('hidden')) return; ntpcActiveReportReservation={department:'police',caseId:num,epoch}; badge.value=num+'（預計，送出時確認）'; btn.disabled=false; btn.textContent='送出刑事鑑定紀錄表並提交高層審核'; }).catch(err=>{ if(epoch!==ntpcReportReservationEpoch||modal.classList.contains('hidden')) return; badge.value='無法取得編號'; btn.disabled=true; showToast('文件編號預覽失敗：'+err.message,'error'); });
   };
   async function submitPoliceForensic(){
+if(!ntpcMaintGuard(typeof academyPoliceMode==='function'&&academyPoliceMode()?'academy':'policeReports'))return;
+
     if(window.__ntpcForensicSubmitting) return; const btn=document.getElementById('pf-submit'); window.__ntpcForensicSubmitting=true; if(btn) btn.disabled=true;
     try{
       const academyMode=academyPoliceMode();
@@ -28843,14 +29453,20 @@ async function ntpcFeedbackNotifyManagement(report) {
     return `<div class="ntpc-interview-group"><div class="ntpc-interview-section"><span>01</span>基本資料</div><dl class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><dt>勘察單位</dt><dd>${e(x.unit)}</dd></div><div><dt>勘察時間</dt><dd>${e((x.date||'--')+' '+(x.time||'--'))}</dd></div><div class="sm:col-span-2"><dt>勘察地點</dt><dd>${e(x.location)}</dd></div><div><dt>案名／主題</dt><dd>${e(x.subject)}</dd></div><div><dt>勘察人員</dt><dd>${e(x.officer)}</dd></div><div><dt>登記帳號</dt><dd>${ntpcV22AccountWithRpHtml(r.registeredByAccount||r.createdByAccount,r.registeredByAccount||r.createdByAccount||'--')}</dd></div></dl></div><div class="ntpc-interview-group"><div class="ntpc-interview-section"><span>02</span>現場勘察與採證</div><div class="space-y-3"><div><dt>現場概況</dt><dd class="whitespace-pre-wrap">${e(x.sceneSummary||'未填')}</dd></div><div><dt>採證與勘察過程</dt><dd class="whitespace-pre-wrap">${e(x.process||'未填')}</dd></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><dt>指紋採證紀錄</dt><dd class="whitespace-pre-wrap">${e(x.fingerprint||'未填')}</dd></div><div><dt>DNA 採樣紀錄</dt><dd class="whitespace-pre-wrap">${e(x.dna||'未填')}</dd></div></div></div></div><div class="ntpc-interview-group"><div class="ntpc-interview-section"><span>03</span>證物清單</div><div class="space-y-3">${(x.evidence||[]).map((item,i)=>`<div class="ntpc-interview-qa"><div class="font-bold text-fuchsia-200 mb-2">證物 ${i+1}</div><dl class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><dt>名稱／編號</dt><dd>${e(item.name)}</dd></div><div><dt>跡證類型</dt><dd>${e(item.type)}</dd></div><div><dt>採集位置</dt><dd>${e(item.location)}</dd></div><div><dt>採集人員</dt><dd>${e(item.collectedBy)}</dd></div><div class="sm:col-span-2"><dt>說明</dt><dd class="whitespace-pre-wrap">${e(item.description||'未填')}</dd></div><div class="sm:col-span-2"><dt>Discord 證物室連結</dt><dd>${item.discordEvidenceUrl&&safeHttpUrl(item.discordEvidenceUrl)?`<a class="text-sky-300 hover:underline break-all" href="${e(safeHttpUrl(item.discordEvidenceUrl))}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-discord mr-1"></i>開啟證物室紀錄</a>`:'未提供'}</dd></div></dl></div>`).join('')||'<div class="text-xs text-slate-500">未填寫證物清單。</div>'}</div></div><div class="ntpc-interview-group"><div class="ntpc-interview-section"><span>04</span>附件與備註</div><div class="space-y-3">${attachments.length?attachments.map((url,i)=>{ const safe=(typeof safeHttpUrl==='function'?safeHttpUrl(url):url); const isImg=/\.(png|jpe?g|webp|gif|bmp|svg)(\?|#|$)/i.test(String(safe||'')); return `<div class="space-y-2"><a href="${e(safe)}" target="_blank" rel="noopener noreferrer" class="ntpc-link-tile text-xs text-fuchsia-200"><span class="min-w-0 truncate"><i class="fa-solid fa-link mr-1"></i>附件 ${i+1}</span><span class="shrink-0">開啟</span></a>${isImg?`<img src="${e(safe)}" alt="附件 ${i+1}" class="ntpc-preview-thumb">`:''}</div>`;}).join(''):'<div class="text-xs text-slate-500">未提供附件連結。</div>'}<div><dt>備註</dt><dd class="whitespace-pre-wrap">${e(x.note||'無')}</dd></div></div></div>`;
   }
   window.viewPoliceForensicDetail = function(r,isPending=false){
+if(!ntpcMaintGuard('policeReports',isPending?'policeReview':''))return;ntpcMaintModal('modal-report-detail','policeReports',isPending?'policeReview':'');
+
     document.getElementById('detail-case-badge').textContent=r.caseId||'--'; document.getElementById('detail-title').textContent=r.title||'刑事鑑定紀錄表'; document.getElementById('detail-meta-grid')?.classList.add('hidden'); document.getElementById('detail-content')?.parentElement?.classList.add('hidden'); const display=document.getElementById('detail-interview-display'); if(display){ display.innerHTML=forensicDetailHtml(r); display.classList.remove('hidden'); } document.getElementById('detail-video-wrapper')?.classList.add('hidden'); const remark=document.getElementById('detail-remark'); if(remark) remark.textContent=getLatestRemarkText(r); ntpcShowReviewMetaInReportDetail(r); const actions=[]; const id=esc(String(r.caseId||'')); if(isPending&&r.reviewStatus==='pending'&&canReviewPoliceReports()) actions.push(`<button type="button" onclick="approvePolicePendingReport('${id}')" class="px-3 py-2 rounded-lg bg-emerald-600/25 text-emerald-300">審核通過</button><button type="button" onclick="openRejectPolicePending('${id}');closeModal('modal-report-detail')" class="px-3 py-2 rounded-lg bg-rose-600/25 text-rose-300">退件</button>`); const owner=String(r.registeredByAccount||r.createdByAccount||'').toLowerCase()===String(currentUser?.account||'').toLowerCase(); if((isPending&&r.reviewStatus==='rejected'&&owner)||(!isPending&&canModifyReport(r,'police'))) actions.push('<button type="button" id="pf-detail-edit" class="px-3 py-2 rounded-lg bg-sky-600/20 text-sky-200">編輯鑑定紀錄</button>'); if(!isPending&&canRemarkReport('police')) actions.push('<button type="button" id="pf-detail-remark" class="px-3 py-2 rounded-lg bg-amber-600/20 text-amber-300">長官批示</button>'); const bar=document.getElementById('detail-action-bar'); if(bar){ bar.innerHTML=actions.join(''); bar.querySelector('#pf-detail-edit')?.addEventListener('click',()=>{ closeModal('modal-report-detail'); openPoliceForensicForm(r); }); bar.querySelector('#pf-detail-remark')?.addEventListener('click',()=>{ closeModal('modal-report-detail'); openRemarkModal('policeReports',r.caseId); }); } document.getElementById('detail-edit-history').innerHTML=(Array.isArray(r.editHistory)?r.editHistory:[]).map(z=>`<div class="text-xs text-slate-400">${ntpcAvatarIdentityHtml(z.editorAccount,z.editorName||z.editorAccount||'--')}｜${esc(z.time||'')}</div>`).join('')||'<span class="text-xs text-slate-500">尚無修改歷程。</span>'; document.getElementById('modal-report-detail').classList.remove('hidden');
   };
 
   // Route patches for details and academy cache
   const originalViewPendingPoliceReportDetail = window.viewPendingPoliceReportDetail;
-  window.viewPendingPoliceReportDetail = function(caseId){ const r=(appData.policePendingReports||[]).find(x=>String(x.caseId)===String(caseId)); if(!r) return; if(r.reportType==='policeForensicRecord'){ viewPoliceForensicDetail(r,true); return; } if(r.reportType==='policeInterview'){ viewPoliceInterviewDetail(r,true); return; } if(r.reportType==='policeTrafficAnalysis'){ viewPoliceTrafficDetail(r,true); return; } return originalViewPendingPoliceReportDetail(caseId); };
+  window.viewPendingPoliceReportDetail = function(caseId){
+if(!ntpcMaintGuard('policeReview','policeReports'))return;
+ const r=(appData.policePendingReports||[]).find(x=>String(x.caseId)===String(caseId)); if(!r) return; if(r.reportType==='policeForensicRecord'){ viewPoliceForensicDetail(r,true); return; } if(r.reportType==='policeInterview'){ viewPoliceInterviewDetail(r,true); return; } if(r.reportType==='policeTrafficAnalysis'){ viewPoliceTrafficDetail(r,true); return; } return originalViewPendingPoliceReportDetail(caseId); };
   const originalViewReportDetail = window.viewReportDetail;
-  window.viewReportDetail = function(dept, caseId){ if(dept==='police'){ const r=ntpcPoliceKnownReports().find(x=>String(x.caseId)===String(caseId)); if(r){ if(r.reportType==='policeForensicRecord'){ viewPoliceForensicDetail(r,false); return; } if(r.reportType==='policeInterview'){ viewPoliceInterviewDetail(r,false); return; } if(r.reportType==='policeTrafficAnalysis'){ viewPoliceTrafficDetail(r,false); return; } } } return originalViewReportDetail(dept, caseId); };
+  window.viewReportDetail = function(dept, caseId){
+if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;
+ if(dept==='police'){ const r=ntpcPoliceKnownReports().find(x=>String(x.caseId)===String(caseId)); if(r){ if(r.reportType==='policeForensicRecord'){ viewPoliceForensicDetail(r,false); return; } if(r.reportType==='policeInterview'){ viewPoliceInterviewDetail(r,false); return; } if(r.reportType==='policeTrafficAnalysis'){ viewPoliceTrafficDetail(r,false); return; } } } return originalViewReportDetail(dept, caseId); };
   const originalOpenEditReportModal = window.openEditReportModal;
   window.openEditReportModal = function(dept, caseId){ const isPending=dept==='police-pending-report'; const list=isPending?(appData.policePendingReports||[]):ntpcPoliceKnownReports(); const r=list.find(x=>String(x.caseId)===String(caseId)); if(r&&r.reportType==='policeForensicRecord'){ openPoliceForensicForm(r); return; } if(r&&r.reportType==='policeInterview'){ openPoliceInterviewForm(r); return; } if(r&&r.reportType==='policeTrafficAnalysis'){ openPoliceTrafficForm(r); return; } return originalOpenEditReportModal(dept, caseId); };
   window.renderAcademyCache = function(){
@@ -28863,13 +29479,15 @@ async function ntpcFeedbackNotifyManagement(report) {
     host.innerHTML = rows.length ? rows.map(r=>`<div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl"><div class="flex items-center justify-between gap-3"><span class="text-xs font-bold text-indigo-400">${esc(r.group||'--')}｜${esc(r.subtype||'--')}</span><span class="text-xs text-slate-500">${esc(r.time || '--')}</span></div><div class="mt-2 font-mono text-sm text-slate-300">${esc(r.id || '--')}</div><h4 class="mt-2 font-bold text-white">${esc(r.title || '未命名考核案件')}</h4><p class="mt-2 text-sm text-slate-400 whitespace-pre-wrap line-clamp-3">${esc(r.content || '--')}</p><button type="button" onclick="viewAcademyReportDetail('${esc(r.group)}','${esc(r.id)}')" class="mt-4 px-4 py-2 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 rounded-xl text-xs"><i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i>檢視完整報告</button></div>`).join('') : '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-500">目前尚無考核案件，請使用上方模板開始模擬。</div>';
   };
   window.viewAcademyReportDetail = function(type, id){
+if(!ntpcMaintGuard('academy'))return;ntpcMaintModal('modal-ems-detail','academy');ntpcMaintModal('modal-report-detail','academy');
+
     if(type==='通緝模擬'){ viewAcademyWantedSimulation(id); return; }
-    if(type==='EMS'){ const r=(academyExamCache.emsReports||[]).find(x=>String(x.id)===String(id)); if(!r){showToast('找不到考核案件資料。','error','資料不存在');return;} document.getElementById('ems-detail-id').textContent=r.id||id; document.getElementById('ems-detail-title').textContent=`${r.patient || '傷患'} 的EMS救護出勤報告`; renderEMSDetailFields(r); const action=document.getElementById('ems-detail-action-bar'); if(action) action.innerHTML=''; document.getElementById('modal-ems-detail').classList.remove('hidden'); return; }
+    if(type==='EMS'){ const r=(academyExamCache.emsReports||[]).find(x=>String(x.id)===String(id)); if(!r){showToast('找不到考核案件資料。','error','資料不存在');return;} document.getElementById('ems-detail-id').textContent=r.id||id; document.getElementById('ems-detail-title').textContent=`${r.patient || '傷患'} 的EMS救護出勤報告`; renderEMSDetailFields(r); const action=document.getElementById('ems-detail-action-bar'); if(action) action.innerHTML=''; const remarks=document.getElementById('ems-remark-history');if(remarks)remarks.textContent='專生考核案件，非正式報告。';const review=document.getElementById('ems-detail-review-meta');if(review){review.innerHTML='';review.classList.add('hidden');} document.getElementById('modal-ems-detail').classList.remove('hidden'); return; }
     const list=type==='警務'?(academyExamCache.policeReports||[]):(academyExamCache.fireReports||[]); const r=(list||[]).find(x=>String(x.caseId)===String(id)); if(!r){ showToast('找不到考核案件資料。','error','資料不存在'); return; }
     if(type==='警務' && r.reportType==='policeInterview'){ viewPoliceInterviewDetail({...r, reviewStatus:'approved'}, false); const remark=document.getElementById('detail-remark'); if(remark) remark.innerHTML='專生考核案件：本報告僅保留於本次考核瀏覽器快取，未寫入正式案件資料庫。'; const bar=document.getElementById('detail-action-bar'); if(bar) bar.innerHTML=''; return; }
     if(type==='警務' && r.reportType==='policeTrafficAnalysis'){ viewPoliceTrafficDetail({...r, reviewStatus:'approved'}, false); const remark=document.getElementById('detail-remark'); if(remark) remark.innerHTML='專生考核案件：本報告僅保留於本次考核瀏覽器快取，未寫入正式案件資料庫。'; const bar=document.getElementById('detail-action-bar'); if(bar) bar.innerHTML=''; return; }
     if(type==='警務' && r.reportType==='policeForensicRecord'){ viewPoliceForensicDetail({...r, reviewStatus:'approved'}, false); const remark=document.getElementById('detail-remark'); if(remark) remark.innerHTML='專生考核案件：本報告僅保留於本次考核瀏覽器快取，未寫入正式案件資料庫。'; const bar=document.getElementById('detail-action-bar'); if(bar) bar.innerHTML=''; return; }
-    const dept=type==='警務'?'police':'fire'; document.getElementById('detail-case-badge').textContent=r.caseId||id; document.getElementById('detail-title').textContent=r.title||'未命名案件'; document.getElementById('detail-author').textContent=`${ntpcV22AuthorWithRpHtml(r)}`; ntpcSetReportDetailAvatar(r); {const reg=document.getElementById('detail-registered-account');reg.textContent=r.registeredByAccount||'警專專生';ntpcAvatarPrependToElement(reg,r.registeredByAccount);} document.getElementById('detail-suspect-name').textContent=r.suspectName||'--'; document.getElementById('detail-suspect-id').textContent=r.suspectId||'--'; document.getElementById('detail-suspect-vehicle').textContent=r.suspectVehicle||'--'; document.getElementById('detail-suspect-name-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-suspect-id-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-suspect-vehicle-wrap').classList.toggle('hidden',dept!=='police'); const extra=document.getElementById('detail-police-extra-wrap'); if(extra) extra.classList.toggle('hidden',dept!=='police'); if(dept==='police'){ document.getElementById('detail-postal-code').textContent=r.postalCode||'未填'; document.getElementById('detail-command').textContent=r.command||'未填'; document.getElementById('detail-support-units').textContent=(r.supportUnits||[]).join('、')||'無'; } const jailSummary=document.getElementById('detail-jail-summary'); if(jailSummary){ const hasJail=dept==='police'; jailSummary.classList.toggle('hidden',!hasJail); jailSummary.innerHTML=hasJail?`<div class="text-xs text-slate-400">違反條例</div><div class="text-sm text-slate-200 mt-1">${(r.violations||[]).join('、')||'未選擇'}</div><div class="text-sm font-semibold text-amber-300 mt-2">總監獄時間：${formatJailMinutes(r.jailMinutes)}${r.organizedCrime?'（組織犯罪加重⅓）':''}</div><div class="text-sm font-semibold text-emerald-300 mt-2">${formatReducedPoliceJailNote(r.jailMinutes)}</div>`:''; } document.getElementById('detail-time').textContent=r.time||formatDateTime(r.timestamp); document.getElementById('detail-content').textContent=r.content||''; document.getElementById('detail-remark').innerHTML='專生考核案件：本報告僅保留於本次考核瀏覽器快取，未寫入正式案件資料庫。'; const links=getReportVideoLinks(r).map(safeHttpUrl).filter(Boolean),vw=document.getElementById('detail-video-wrapper'),vb=document.getElementById('detail-video-links'); if(links.length){ vw.classList.remove('hidden'); vb.innerHTML=links.map((url,i)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 text-xs text-blue-400 hover:text-blue-300 hover:underline"><i class="fa-solid fa-video"></i><span>開啟附件 ${i+1}</span></a>`).join(''); } else { vw.classList.add('hidden'); vb.innerHTML=''; } const actionBar=document.getElementById('detail-action-bar'); if(actionBar) actionBar.innerHTML=''; document.getElementById('modal-report-detail').classList.remove('hidden');
+    const dept=type==='警務'?'police':'fire'; ntpcResetInterviewDetail(); renderReportEditHistory(r); ntpcShowReviewMetaInReportDetail(r); document.getElementById('detail-case-badge').textContent=r.caseId||id; document.getElementById('detail-title').textContent=r.title||'未命名案件'; document.getElementById('detail-author').innerHTML=ntpcV22AuthorWithRpHtml(r); ntpcSetReportDetailAvatar(r); {const reg=document.getElementById('detail-registered-account');reg.textContent=r.registeredByAccount||'警專專生';ntpcAvatarPrependToElement(reg,r.registeredByAccount);} document.getElementById('detail-suspect-name').textContent=r.suspectName||'--'; document.getElementById('detail-suspect-id').textContent=r.suspectId||'--'; document.getElementById('detail-suspect-vehicle').textContent=r.suspectVehicle||'--'; document.getElementById('detail-suspect-name-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-suspect-id-wrap').classList.toggle('hidden',dept!=='police'); document.getElementById('detail-suspect-vehicle-wrap').classList.toggle('hidden',dept!=='police'); const extra=document.getElementById('detail-police-extra-wrap'); if(extra) extra.classList.toggle('hidden',dept!=='police'); if(dept==='police'){ document.getElementById('detail-postal-code').textContent=r.postalCode||'未填'; document.getElementById('detail-command').textContent=r.command||'未填'; document.getElementById('detail-support-units').textContent=(r.supportUnits||[]).join('、')||'無'; } const jailSummary=document.getElementById('detail-jail-summary'); if(jailSummary){ const hasJail=dept==='police'; jailSummary.classList.toggle('hidden',!hasJail); jailSummary.innerHTML=hasJail?`<div class="text-xs text-slate-400">違反條例</div><div class="text-sm text-slate-200 mt-1">${(r.violations||[]).join('、')||'未選擇'}</div><div class="text-sm font-semibold text-amber-300 mt-2">總監獄時間：${formatJailMinutes(r.jailMinutes)}${r.organizedCrime?'（組織犯罪加重⅓）':''}</div><div class="text-sm font-semibold text-emerald-300 mt-2">${formatReducedPoliceJailNote(r.jailMinutes)}</div>`:''; } document.getElementById('detail-time').textContent=r.time||formatDateTime(r.timestamp); document.getElementById('detail-content').textContent=r.content||''; document.getElementById('detail-remark').innerHTML='專生考核案件：本報告僅保留於本次考核瀏覽器快取，未寫入正式案件資料庫。'; const links=getReportVideoLinks(r).map(safeHttpUrl).filter(Boolean),vw=document.getElementById('detail-video-wrapper'),vb=document.getElementById('detail-video-links'); if(links.length){ vw.classList.remove('hidden'); vb.innerHTML=links.map((url,i)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 text-xs text-blue-400 hover:text-blue-300 hover:underline"><i class="fa-solid fa-video"></i><span>開啟附件 ${i+1}</span></a>`).join(''); } else { vw.classList.add('hidden'); vb.innerHTML=''; } const actionBar=document.getElementById('detail-action-bar'); if(actionBar) actionBar.innerHTML=''; document.getElementById('modal-report-detail').classList.remove('hidden');
   };
 
   function bindNewEvents(){
@@ -30834,6 +31452,7 @@ function update(){
  updateTracks();renderRoster();updateMini();
 }
 function join(ch){
+ if(ntpcMaintBlocked('policeRadio'))return;
  if(!access||!stream)return;
  const existing=ws;if(existing){existing.onclose=null;try{existing.close()}catch{}}closePeers();roster=[];speaker=null;emergency=null;lastSpeaker=null;lastEmergency=null;channel=ch;hold=false;miniHold=false;
  const url=new URL(API);const sock='wss://'+url.host+'/ws?ch='+channel+'&token='+encodeURIComponent(access)+'&transport='+radioMediaMode;
@@ -30883,6 +31502,7 @@ async function loadIceConfig(){
  }catch(e){console.warn('Radio ICE config fetch failed',e);}
 }
 async function activate(){
+ if(ntpcMaintBlocked('policeRadio'))return;
  if(connecting||ws?.readyState===1)return;
  if(!currentIdentity()){status('請先登入具備警務單位的帳號。');return;}
  if(location.protocol!=='https:'){status('需要從正式 HTTPS 網站開啟才能使用無線電');return;}
@@ -30978,7 +31598,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('pageshow',()=>{void radioForegroundRecovery();});
 window.addEventListener('focus',()=>{void radioForegroundRecovery();});
 window.ntpcV22RadioPushProfile=pushProfile;
-window.ntpcV22RadioEnableAutoJoin=()=>{closedByUser=false;radioProof=null;};
+window.ntpcV22RadioEnableAutoJoin=()=>{if(ntpcMaintBlocked('policeRadio'))return;closedByUser=false;radioProof=null;};
 window.ntpcV22RadioOnTab=()=>{if(closedByUser)return;void activate();};
 window.ntpcV22RadioLeave=leave;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
@@ -32140,6 +32760,8 @@ function ntpcProsecutorSafeValue(input,depth=0){
   return out;
 }
 function ntpcProsecutorRender(tab){
+if(ntpcMaintBlocked(...ntpcMaintCollectionKeys(document.getElementById('ntpc-prosecutor-'+tab)?.querySelector('[data-prosecutor-collection]')?.value)))return;
+
   const state=ntpcProsecutorSessions.get(tab),root=document.getElementById('ntpc-prosecutor-'+tab);
   if(!state||!root)return;
   const text=String(root.querySelector('[data-prosecutor-query]')?.value||'').trim().toLowerCase();
@@ -32168,6 +32790,7 @@ async function ntpcProsecutorFetch(tab,more=false){
   if(!fm||!db){root.querySelector('[data-prosecutor-status]').textContent='雲端尚未就緒，請確認登入狀態。';return;}
   if(more&&!state.hasMore)return;
   const collection=root.querySelector('[data-prosecutor-collection]').value;
+  if(!ntpcMaintGuard(...ntpcMaintCollectionKeys(collection)))return;
   if(!NTPC_PROSECUTOR_COLLECTIONS[tab].some(x=>x[1]===collection))return;
   const account=String(currentUser?.account||'');
   state.busy=true;root.querySelector('[data-prosecutor-status]').textContent='正在讀取 '+collection+' 的紀錄…';
