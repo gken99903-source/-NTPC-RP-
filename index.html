@@ -12447,7 +12447,7 @@ if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;ntpcMaintModal('modal-r
                 if(el) el.value='';
             });
             document.querySelectorAll('#report-support-units input[type="checkbox"]').forEach(cb => cb.checked=false);
-            const violationSearch=document.getElementById('report-violation-search');if(violationSearch)violationSearch.value='';const organized=document.getElementById('report-organized-crime');if(organized)organized.checked=false;renderViolationOptions('report');
+            const violationSearch=document.getElementById('report-violation-search');if(violationSearch)violationSearch.value='';const organized=document.getElementById('report-organized-crime');if(organized)organized.checked=false;delete ntpcViolationMemo.report;const violationHost=document.getElementById('report-violation-options');if(violationHost)violationHost.innerHTML='';if(dept==='police'&&!academyMode)ntpcV21EnsurePoliceRules();renderViolationOptions('report');
             const supportSummary=document.getElementById('report-support-summary');
             if(supportSummary) supportSummary.textContent='選擇支援單位';
 
@@ -16713,10 +16713,36 @@ if(!ntpcMaintGuard('policeReports')){return;}
 
 /* 函式：ntpcV21EnsurePoliceRules */
 function ntpcV21EnsurePoliceRules(){
-            if(ntpcV21JailRulesActive||!currentUser||!db||!fm)return;
+            if(!currentUser||!db||!fm)return;
+            if(ntpcV21JailRulesActive){ if(!policeJailRulesReady)ntpcJailRulesFetchOnce(); return; }
             ntpcV21JailRulesActive=true;
             subscribeSharedPoliceJailRules();
+            setTimeout(()=>{if(ntpcV21JailRulesActive&&!policeJailRulesReady)ntpcJailRulesFetchOnce();},5000);
         }
+
+/* 監聽遲遲沒有伺服器結果時，直接向雲端讀一次（不採用快取） */
+let ntpcJailFetching=false, ntpcJailRetry=0, ntpcJailRetryTimer=null, ntpcJailApply=null;
+async function ntpcJailRulesFetchOnce(){
+            if(ntpcJailFetching||!currentUser||!db||!fm||!ntpcJailApply)return;
+            ntpcJailFetching=true;
+            try{
+                const snap=await fm.getDoc(fm.doc(db,'systemSettings','policeViolationRules'));
+                if(!snap.metadata?.fromCache&&currentUser)ntpcJailApply(snap);
+            }catch(e){console.warn('刑期表單次讀取失敗',e);}
+            finally{ntpcJailFetching=false;}
+        }
+
+/* 監聽失敗後自動重新建立：2、5、15、30 秒，之後由使用者或重新連線觸發 */
+function ntpcJailRulesScheduleRetry(){
+            ntpcV21JailRulesActive=false;
+            const wait=[2000,5000,15000,30000][ntpcJailRetry];
+            if(!wait)return;
+            ntpcJailRetry++;
+            clearTimeout(ntpcJailRetryTimer);
+            ntpcJailRetryTimer=setTimeout(ntpcV21EnsurePoliceRules,wait);
+        }
+function ntpcJailRulesReload(){ntpcJailRetry=0;ntpcV21EnsurePoliceRules();}
+window.addEventListener('online',()=>{if(!policeJailRulesReady)ntpcJailRulesReload();});
 
 /* 函式：subscribeSharedPoliceJailRules */
 function subscribeSharedPoliceJailRules() {
@@ -16725,7 +16751,7 @@ function subscribeSharedPoliceJailRules() {
             // metadata.fromCache=true 時不以舊快取冒充雲端最新值。
             try {
                 const jailRef=fm.doc(db,'systemSettings','policeViolationRules');
-                const jailUnsubscribe=fm.onSnapshot(jailRef,{includeMetadataChanges:true},snap=>{
+                const applyJailSnapshot=snap=>{
                     if(snap.metadata?.fromCache){
                         // 快取不能證明仍是雲端最新刑期，連線離線時也不拿舊值繼續計算。
                         policeJailRulesReady=false;
@@ -16759,7 +16785,8 @@ function subscribeSharedPoliceJailRules() {
                     }
                     const reportSelected=Array.from(document.querySelectorAll('input[name="report-violation"]:checked')).map(x=>x.value);
                     const editSelected=Array.from(document.querySelectorAll('input[name="edit-rep-violation"]:checked')).map(x=>x.value);
-                    const changed=JSON.stringify(rows)!==JSON.stringify(POLICE_VIOLATION_RULES);
+                    const changed=!policeJailRulesReady||JSON.stringify(rows)!==JSON.stringify(POLICE_VIOLATION_RULES);
+                    ntpcJailRetry=0;
                     POLICE_VIOLATION_RULES=rows;
                     appData.policeViolationRules=rows.map(x=>[...x]);
                     policeJailRulesReady=true;
@@ -16772,7 +16799,10 @@ function subscribeSharedPoliceJailRules() {
                         renderViolationOptions('report',reportSelected);
                         renderViolationOptions('edit-rep',editSelected);
                     }
-                },err=>{
+                };
+                ntpcJailApply=applyJailSnapshot;
+                const jailUnsubscribe=fm.onSnapshot(jailRef,{includeMetadataChanges:true},applyJailSnapshot,err=>{
+                    ntpcJailRulesScheduleRetry();
                     policeJailRulesReady=false;
                     policeJailRulesStatus='error';
                     appData.policeViolationRules=[];
@@ -16788,6 +16818,7 @@ function subscribeSharedPoliceJailRules() {
                 policeJailRulesReady=false;
                 policeJailRulesStatus='error';
                 console.warn('建立刑期表即時監聽失敗：',err);
+                ntpcJailRulesScheduleRetry();
             }
 
         }
@@ -16823,7 +16854,8 @@ function formatReducedPoliceJailNote(minutes){
 function calculatePoliceJailTime(violations,organizedCrime){const base=(Array.isArray(violations)?violations:[]).reduce((sum,name)=>{const row=POLICE_VIOLATION_RULES.find(x=>x[0]===name);return sum+(row?row[1]:0);},0);return Math.round((organizedCrime?base*4/3:base)*10)/10;}
 
 /* 函式：renderViolationOptions */
-function renderViolationOptions(prefix='report',selected=[]){const host=document.getElementById(`${prefix}-violation-options`);if(!host)return;if(!policeJailRulesReady){host.innerHTML='<div class="col-span-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-200">刑期規則同步中或讀取受限，目前暫不可選擇條例或儲存警務案件。</div>';updateViolationJailTotal(prefix);return;}const set=new Set(Array.isArray(selected)?selected:[]);host.innerHTML=POLICE_VIOLATION_RULES.map(([name,min])=>`<label data-violation-name="${escapeHtml(String(name).toLowerCase())}" class="violation-option flex items-center justify-between gap-2 min-h-[44px] p-3 rounded-xl border border-slate-800 bg-slate-900/70 cursor-pointer"><span class="flex items-center gap-2 min-w-0"><input type="checkbox" name="${prefix}-violation" value="${escapeHtml(name)}" ${set.has(name)?'checked':''} onchange="updateViolationJailTotal('${prefix}')" class="w-4 h-4 accent-amber-500"><span class="text-sm text-slate-200 truncate">${escapeHtml(name)}</span></span><span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(min)}min</span></label>`).join('');updateViolationJailTotal(prefix);}
+const ntpcViolationMemo={};
+function renderViolationOptions(prefix='report',selected=[]){const host=document.getElementById(`${prefix}-violation-options`);if(!host)return;if(!policeJailRulesReady){const kept=[...host.querySelectorAll('input:checked')].map(x=>x.value);if(kept.length)ntpcViolationMemo[prefix]=kept;else if(selected?.length)ntpcViolationMemo[prefix]=[...selected];host.innerHTML='<div class="col-span-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-200">刑期規則同步中或讀取受限，目前暫不可選擇條例或儲存警務案件。<button type="button" onclick="ntpcJailRulesReload()" class="block mt-2 underline">重新讀取刑期表</button></div>';updateViolationJailTotal(prefix);return;}if(!selected?.length&&ntpcViolationMemo[prefix])selected=ntpcViolationMemo[prefix];delete ntpcViolationMemo[prefix];const set=new Set(Array.isArray(selected)?selected:[]);host.innerHTML=POLICE_VIOLATION_RULES.map(([name,min])=>`<label data-violation-name="${escapeHtml(String(name).toLowerCase())}" class="violation-option flex items-center justify-between gap-2 min-h-[44px] p-3 rounded-xl border border-slate-800 bg-slate-900/70 cursor-pointer"><span class="flex items-center gap-2 min-w-0"><input type="checkbox" name="${prefix}-violation" value="${escapeHtml(name)}" ${set.has(name)?'checked':''} onchange="updateViolationJailTotal('${prefix}')" class="w-4 h-4 accent-amber-500"><span class="text-sm text-slate-200 truncate">${escapeHtml(name)}</span></span><span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(min)}min</span></label>`).join('');updateViolationJailTotal(prefix);}
 
 /* 函式：filterViolationOptions */
 function filterViolationOptions(prefix='report'){const q=(document.getElementById(`${prefix}-violation-search`)?.value||'').trim().toLowerCase();document.querySelectorAll(`#${prefix}-violation-options .violation-option`).forEach(el=>el.classList.toggle('hidden',!!q&&!el.dataset.violationName.includes(q)));}
@@ -25888,6 +25920,7 @@ async function loadAllDataFromCloud() {
 /* 函式：stopRealtimeListeners */
 function stopRealtimeListeners() {
             ntpcV21JailRulesActive=false;
+            clearTimeout(ntpcJailRetryTimer);ntpcJailRetry=0;ntpcJailApply=null;
             policeJailRulesReady=false;
             policeJailRulesStatus='loading';
             ntpcFireDutySnapshotReady=false;ntpcJiaxiaoDutySnapshotReady=false;
@@ -33886,6 +33919,7 @@ html.ntpc-perf-low{--lg-rim:inset 0 1px 0 rgba(255,255,255,.2);--lg-drop:0 0 0 t
         const org=$('report-organized-crime');if(org)org.checked=!!d.organized;
         const units=d.checks?.['report-support-unit']||[],summary=$('report-support-summary');
         if(summary)summary.textContent=units.length?units.join('、'):'選擇支援單位';
+        if(typeof policeJailRulesReady!=='undefined'&&!policeJailRulesReady&&d.checks?.['report-violation']?.length)ntpcViolationMemo.report=d.checks['report-violation'];
         if(typeof updateViolationJailTotal==='function')updateViolationJailTotal('report');
     }
     function save(){
