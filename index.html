@@ -9619,6 +9619,11 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">系統編號（不影響登入帳號）</label>
                     <input type="text" id="edit-user-staff-number-input" placeholder="例如：P-1001／管理編號" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500 font-mono">
                 <div>
+                    <label for="edit-user-discord-id-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Discord 使用者 ID</label>
+                    <input type="text" id="edit-user-discord-id-input" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="17–20 位數字（選填）" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500">
+                    <p class="text-[11px] text-slate-500 mt-1">填寫後，Bot 會私訊案件審核通知。</p>
+                </div>
+                <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">ROBLOX ID</label>
                     <input type="text" id="edit-user-roblox-id-input" inputmode="numeric" maxlength="30" placeholder="請輸入 Roblox User ID（選填）" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500 font-mono">
                     <p class="text-[11px] text-slate-500 mt-1">用於 ER:LC 身分綁定；市民不需填寫。</p>
@@ -9767,6 +9772,11 @@ html.ntpc-ems-detail-scroll-lock,body.ntpc-ems-detail-scroll-lock{
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">系統編號（不影響登入帳號）</label>
                     <input type="text" id="new-user-staff-number" placeholder="例如：P-1001／管理編號" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500 font-mono">
+                <div>
+                    <label for="new-user-discord-id" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Discord 使用者 ID</label>
+                    <input type="text" id="new-user-discord-id" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="17–20 位數字（選填）" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500">
+                    <p class="text-[11px] text-slate-500 mt-1">填寫後，Bot 會私訊案件審核通知。</p>
+                </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">ROBLOX ID</label>
                     <input type="text" id="new-user-roblox-id" inputmode="numeric" maxlength="30" placeholder="請輸入 Roblox User ID（選填）" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500 font-mono">
@@ -10151,7 +10161,7 @@ let currentActiveDepartmentForReport = 'police';
 
         window.addEventListener('firebase-ready', () => {
             db = window.db;
-            fm = window.firebaseModules;
+            fm = ntpcWithDiscordDm(window.firebaseModules);
             // 公開頁面只先讀公告；登入恢復與其他功能不可阻擋公告顯示。
             ntpcV21LoadPublicHomeOnce();
             ntpcV23SubscribePublishedVersions();
@@ -12399,6 +12409,7 @@ async function ntpcPrepareReportNumber(dept, requestEpoch){
 
 /* 函式：openReportModal */
 function openReportModal(dept) {
+window.ntpcDraftFlush?.();
 if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;ntpcMaintModal('modal-report',ntpcMaintDept(dept,'Reports'));
 
             const academyMode = !!academyExamSession && academyExamSession.type === dept;
@@ -12467,6 +12478,7 @@ if(!ntpcMaintGuard(ntpcMaintDept(dept,'Reports')))return;ntpcMaintModal('modal-r
             const modal=document.getElementById('modal-report');
             if(modal)modal.classList.remove('hidden');
             if(!academyMode)void ntpcPrepareReportNumber(dept,requestEpoch);
+            window.ntpcDraftRestore?.(academyMode?null:currentUser.account,dept);
         }
 
 /* 函式：getPreparedReportCaseId */
@@ -12615,6 +12627,7 @@ if(!ntpcMaintGuard(academyExamSession?.type===currentActiveDepartmentForReport?'
                     // 正式編號只在此時產生；計數器與待審案件同一 Firestore 交易提交。
                     // 檢查與建立在同一交易內完成，若失敗則兩者都不寫入，因此取消／失敗不占號。
                     caseId=await ntpcCommitReportWithNumber(dept,reportObj);
+                    window.ntpcDraftClear?.();
                     reportObj.caseId=caseId;
                     const visibleCaseInput=document.getElementById('report-case-id');
                     if(visibleCaseInput)visibleCaseInput.value=caseId;
@@ -22930,13 +22943,14 @@ function openCreateUserModal() {
             }
             document.getElementById('new-user-account').value = '';
             document.getElementById('new-user-name').value = '';
-            document.getElementById('new-user-password').value = ''; document.getElementById('new-user-staff-number').value = ''; document.getElementById('new-user-roblox-id').value = ''; document.getElementById('new-user-avatar-url').value='';ntpcSetProfileAvatar('ntpc-new-avatar-preview','');
+            document.getElementById('new-user-password').value = ''; document.getElementById('new-user-discord-id').value = ''; document.getElementById('new-user-staff-number').value = ''; document.getElementById('new-user-roblox-id').value = ''; document.getElementById('new-user-avatar-url').value='';ntpcSetProfileAvatar('ntpc-new-avatar-preview','');
             document.querySelectorAll('input[name="new-user-units"]').forEach(cb => cb.checked = false); document.querySelectorAll('input[name="new-user-permissions"]').forEach(cb => cb.checked = cb.value==='normal'); document.getElementById('new-user-police-division').value=''; document.getElementById('new-user-fire-division').value=''; document.getElementById('new-user-police-role').value='normal'; document.getElementById('new-user-fire-role').value='normal'; syncUnitDivisionVisibility('new'); document.getElementById('modal-create-user').classList.remove('hidden');
         }
 
 /* 函式：submitNewUser */
 async function submitNewUser() {
             if (!currentUser || currentUser.role !== 'admin') { showToast('只有最高管理員可以建立帳號。','warning','權限不足'); return; }
+            const discordId=document.getElementById('new-user-discord-id').value.trim(); if(discordId&&!/^\d{17,20}$/.test(discordId)){showToast('Discord ID 必須是 17–20 位數字。','warning','格式錯誤');return;}
             const account=document.getElementById('new-user-account').value.trim(), name=document.getElementById('new-user-name').value.trim(), pass=document.getElementById('new-user-password').value.trim(), staffNumber=document.getElementById('new-user-staff-number')?.value.trim()||''; const robloxId=String(document.getElementById('new-user-roblox-id')?.value||'').trim(); const avatarRaw=String(document.getElementById('new-user-avatar-url')?.value||'').trim();const avatarUrl=ntpcAvatarValidateForm(avatarRaw);if(avatarUrl===null)return;
             const permissions=[...new Set(Array.from(document.querySelectorAll('input[name="new-user-permissions"]:checked')).map(x=>x.value))];
             const role=USER_ROLE_PRIORITY.find(x=>permissions.includes(x))||'normal';
@@ -22949,7 +22963,7 @@ async function submitNewUser() {
             if (!validateUnitSelections(units,policeDivision,fireDivision)) return;
             if (appData.users.some(u=>String(u.account).toLowerCase()===account.toLowerCase())) { showToast('此帳號／編號已存在。','warning','帳號重複'); return; }
             if (robloxId && appData.users.some(u=>String(u.robloxId||'').trim()===robloxId)) { showToast('此 ROBLOX ID 已綁定其他帳號。','warning','ROBLOX ID 重複'); return; }
-            const u={account,name,pass,role,permissions,units,unitRoles,staffNumber,robloxId,avatarUrl,avatarUpdatedAt:Date.now(),policeDivision:units.includes('police')?policeDivision:'',fireDivision:units.includes('fire')?fireDivision:''};
+            const u={discordId,account,name,pass,role,permissions,units,unitRoles,staffNumber,robloxId,avatarUrl,avatarUpdatedAt:Date.now(),policeDivision:units.includes('police')?policeDivision:'',fireDivision:units.includes('fire')?fireDivision:''};
             try {
                 // 分批載入後不可只靠目前記憶體名單判定唯一性。
                 const exact=await fm.getDocs(fm.query(fm.collection(db,'users'),fm.where('account','==',account),fm.limit(1)));
@@ -22982,7 +22996,7 @@ function openEditUserModal(account) {
             document.getElementById('edit-user-account-input').value = u.account;
             document.getElementById('edit-user-name-input').value = u.name;
             const editPermissions=getUserPermissions(u); document.querySelectorAll('input[name="edit-user-permissions"]').forEach(cb=>cb.checked=editPermissions.includes(cb.value));
-            document.getElementById('edit-user-password-input').value = ''; document.getElementById('edit-user-staff-number-input').value = u.staffNumber || ''; document.getElementById('edit-user-roblox-id-input').value = u.robloxId || ''; const ea=document.getElementById('edit-user-account-input'); if(ea){ea.readOnly=u.role==='admin';ea.classList.toggle('opacity-60',u.role==='admin');}
+            document.getElementById('edit-user-password-input').value = ''; document.getElementById('edit-user-discord-id-input').value = u.discordId || ''; document.getElementById('edit-user-staff-number-input').value = u.staffNumber || ''; document.getElementById('edit-user-roblox-id-input').value = u.robloxId || ''; const ea=document.getElementById('edit-user-account-input'); if(ea){ea.readOnly=u.role==='admin';ea.classList.toggle('opacity-60',u.role==='admin');}
 
             const units = u.units || [u.unit];
             document.querySelectorAll('input[name="edit-user-units"]').forEach(cb => { cb.checked = units.includes(cb.value); }); document.getElementById('edit-user-police-division').value=u.policeDivision||''; document.getElementById('edit-user-fire-division').value=u.fireDivision||''; document.getElementById('edit-user-police-role').value=ntpcDepartmentRole(u,'police')==='admin'?'high':(['normal','senior','high'].includes(ntpcDepartmentRole(u,'police'))?ntpcDepartmentRole(u,'police'):'normal'); document.getElementById('edit-user-fire-role').value=ntpcDepartmentRole(u,'fire')==='admin'?'high':(['normal','senior','high'].includes(ntpcDepartmentRole(u,'fire'))?ntpcDepartmentRole(u,'fire'):'normal'); syncUnitDivisionVisibility('edit');
@@ -23133,6 +23147,8 @@ async function submitEditUser() {
             if (!ntpcValidateUnitPermissionSelection(units,permissions))return;
             if (!validateUnitSelections(units,policeDivision,fireDivision)) return;
             const u=appData.users.find(x=>x.account===origAccount); if(!u) return;
+            const discordId=document.getElementById('edit-user-discord-id-input').value.trim();
+            if(discordId&&!/^\d{17,20}$/.test(discordId)){showToast('Discord ID 必須是 17–20 位數字。','warning','格式錯誤');return;}
             const avatarChanged=ntpcAvatarValue(u)!==avatarUrl;
             if (robloxId && appData.users.some(x=>x.account!==origAccount && String(x.robloxId||'').trim()===robloxId)) { showToast('此 ROBLOX ID 已綁定其他帳號。','warning','ROBLOX ID 重複'); return; }
             // 修改前先記錄需要稽核的欄位；密碼只記錄「已變更」，絕不寫入舊／新密碼。
@@ -23142,6 +23158,7 @@ async function submitEditUser() {
             const oldPass=String(u.pass||'');
             const changedFields=[];
             if(avatarChanged) changedFields.push('個人頭像連結：已變更');
+            if(String(u.discordId||'')!==discordId) changedFields.push('Discord ID：已變更');
             if(oldAccount!==String(account)) changedFields.push(`帳號：${oldAccount} → ${account}`);
             if(oldStaffNumber!==String(staffNumber)) changedFields.push(`編號：${oldStaffNumber||'未設定'} → ${staffNumber||'未設定'}`);
             if(oldRobloxId!==String(robloxId)) changedFields.push(`ROBLOX ID：${oldRobloxId||'未設定'} → ${robloxId||'未設定'}`);
@@ -23151,10 +23168,10 @@ async function submitEditUser() {
             const frameSelection=document.getElementById('ntpc-v21-edit-frame')?.value||'none';
             if(frameSelection!=='none'&&!ntpcV21AllowedStyle(account,{...u,units},'avatar',frameSelection)){showToast('此帳號尚未獲授權使用所選頭像框','warning');return;}
             const frameStyle=ntpcV21FrameStyle(account,{...u,units,frameStyle:frameSelection});
-            const updatedUser={...u,account,name,role,permissions,units,unitRoles,staffNumber,robloxId,avatarUrl,avatarCrop:avatarChanged?null:ntpcAvatarCropNormalize(u.avatarCrop),frameStyle,avatarUpdatedAt:avatarChanged?Date.now():(u.avatarUpdatedAt||0),policeDivision:units.includes('police')?policeDivision:'',fireDivision:units.includes('fire')?fireDivision:'',...(pass?{pass}:{})};
+            const updatedUser={...u,discordId,account,name,role,permissions,units,unitRoles,staffNumber,robloxId,avatarUrl,avatarCrop:avatarChanged?null:ntpcAvatarCropNormalize(u.avatarCrop),frameStyle,avatarUpdatedAt:avatarChanged?Date.now():(u.avatarUpdatedAt||0),policeDivision:units.includes('police')?policeDivision:'',fireDivision:units.includes('fire')?fireDivision:'',...(pass?{pass}:{})};
             if(superTarget) updatedUser.protected=true;
             const docId=u.docId||origAccount, targetDocId=superTarget?docId:account;
-            const userPayload={account:updatedUser.account,name:updatedUser.name,pass:updatedUser.pass,role:updatedUser.role,permissions:updatedUser.permissions,units:updatedUser.units,unitRoles:updatedUser.unitRoles,staffNumber:updatedUser.staffNumber||'',policeDivision:updatedUser.policeDivision||'',fireDivision:updatedUser.fireDivision||'',robloxId:updatedUser.robloxId||'',avatarUrl:updatedUser.avatarUrl||'',avatarCrop:updatedUser.avatarCrop||null,frameStyle:updatedUser.frameStyle||'none',avatarUpdatedAt:updatedUser.avatarUpdatedAt||0,online:false,lastSeen:0,lastLoginAt:updatedUser.lastLoginAt||0,lastDevice:updatedUser.lastDevice||null,...(updatedUser.siteAgreement?{siteAgreement:updatedUser.siteAgreement}:{}),...(superTarget?{protected:true}:{})};
+            const userPayload={discordId:updatedUser.discordId||'',account:updatedUser.account,name:updatedUser.name,pass:updatedUser.pass,role:updatedUser.role,permissions:updatedUser.permissions,units:updatedUser.units,unitRoles:updatedUser.unitRoles,staffNumber:updatedUser.staffNumber||'',policeDivision:updatedUser.policeDivision||'',fireDivision:updatedUser.fireDivision||'',robloxId:updatedUser.robloxId||'',avatarUrl:updatedUser.avatarUrl||'',avatarCrop:updatedUser.avatarCrop||null,frameStyle:updatedUser.frameStyle||'none',avatarUpdatedAt:updatedUser.avatarUpdatedAt||0,online:false,lastSeen:0,lastLoginAt:updatedUser.lastLoginAt||0,lastDevice:updatedUser.lastDevice||null,...(updatedUser.siteAgreement?{siteAgreement:updatedUser.siteAgreement}:{}),...(superTarget?{protected:true}:{})};
             try {
                 let punishmentSync={changes:[],skipped:0,crossTransfer:false,boundary:Number(u.punishmentNumberSyncBoundaryAt)||0};
                 if(punishmentSync.boundary)userPayload.punishmentNumberSyncBoundaryAt=punishmentSync.boundary;
@@ -23838,6 +23855,15 @@ async function removeRejectedReport(dept,caseId){
             return ntpcMarkRejectedReportRemoved(dept,caseId,false);
         }
 
+/* Discord 私訊佇列：與通緝通知相同，網站只寫入 pending，由 Bot 輪詢發送。 */
+function ntpcDiscordDmFields(n){
+    if(!n||!['report','wanted'].includes(n.type))return n;
+    return {...n,discordDmStatus:'pending',discordDmAudience:n.status==='pending'?'reviewers':'recipient',discordNotifyRequestedAt:Date.now()};
+}
+function ntpcWithDiscordDm(mod){
+    return {...mod,setDoc:(ref,data,...rest)=>mod.setDoc(ref,String(ref?.path||'').startsWith('reportNotifications/')&&!data?.discordDmStatus?ntpcDiscordDmFields(data):data,...rest)};
+}
+
 /* 函式：ntpcReviewNoticeId */
 function ntpcReviewNoticeId(dept,caseId){
     const safe=encodeURIComponent(String(caseId||'')).replace(/%/g,'_');
@@ -23847,7 +23873,7 @@ function ntpcReviewNoticeId(dept,caseId){
 /* 函式：ntpcReviewNotice */
 function ntpcReviewNotice(dept,caseId,recipient,status,title,message,at=Date.now()){
     const acct=String(recipient||'').trim();
-    return {type:dept==='wanted'?'wanted':'report',department:dept==='fire'||dept==='ems'?'fire':'police',caseId:String(caseId),recipientAccount:acct,recipientAccountNormalized:acct.toLowerCase(),status,title,message,timestamp:at,read:false};
+    return ntpcDiscordDmFields({type:dept==='wanted'?'wanted':'report',department:dept==='fire'||dept==='ems'?'fire':'police',caseId:String(caseId),recipientAccount:acct,recipientAccountNormalized:acct.toLowerCase(),status,title,message,timestamp:at,read:false});
 }
 
 
@@ -33722,6 +33748,183 @@ function init(){
  window.addEventListener('storage',e=>{if(e.key===key(account())){memory.delete(account());lastSignature='';refreshQuick();}});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+
+<!-- 【分類 19｜介面與互動｜CSS】 Liquid Glass 面板風格；定位：ntpc-liquid-glass-2。刪除此 style 區塊即可還原原本外觀。 -->
+<style id="ntpc-liquid-glass-2">
+:root{
+  --lg-fill:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.045) 42%,rgba(255,255,255,.025) 68%,rgba(255,255,255,.08));
+  --lg-tint:rgba(26,29,38,.42);
+  --lg-edge:rgba(255,255,255,.16);
+  --lg-rim:inset 0 1px 0 rgba(255,255,255,.34),inset 1px 0 0 rgba(255,255,255,.12),inset -1px -1px 0 rgba(255,255,255,.08),inset 0 0 22px rgba(255,255,255,.035);
+  --lg-drop:0 14px 40px rgba(0,0,0,.30);
+  --lg-blur:blur(22px) saturate(180%) brightness(1.06);
+}
+/* 背景彩色光暈：玻璃需要有可折射的顏色才看得出通透感 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui{
+  background:
+    radial-gradient(48vmax 38vmax at 12% 8%,rgba(214,176,106,.34),transparent 70%),
+    radial-gradient(44vmax 40vmax at 92% 18%,rgba(84,132,220,.30),transparent 70%),
+    radial-gradient(52vmax 42vmax at 78% 96%,rgba(148,104,204,.26),transparent 70%),
+    radial-gradient(40vmax 34vmax at 22% 88%,rgba(52,150,150,.22),transparent 70%),
+    #0c0e14 !important;
+  background-attachment:fixed !important;
+}
+/* 頂端列與側欄 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui>header,html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v127-aside{
+  background:var(--lg-fill),rgba(20,22,30,.55) !important;
+  border-color:var(--lg-edge) !important;
+  box-shadow:var(--lg-rim),var(--lg-drop) !important;
+}
+/* 主要面板 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(#tab-home :is(.ntpc-v127-work,.ntpc-v128-quick-wrap,.ntpc-v127-home-update,.ntpc-v128-features,.ntpc-v128-all-features),#tab-home>section[aria-labelledby="home-police-updates-title"],#ntpc-home-review-card,#site-announcement-bar.ntpc-v127-announcement,#tab-dashboard .dashboard-card,.ntpc-duty-v2-panel,.ntpc-dev-panel,.glass-panel,.ntpc-pref-card,.ntpc-maint-card),html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(main section,main article,main div,main form):is([class~="bg-slate-900"],[class~="bg-slate-950"],[class~="bg-slate-800"],[class*=" bg-slate-900/"],[class*=" bg-slate-950/"],[class^="bg-slate-900/"],[class^="bg-slate-950/"]):is(.rounded-xl,.rounded-2xl,.rounded-3xl):not(#police-sub-radio):not(#police-sub-radio *){
+  background:var(--lg-fill),var(--lg-tint) !important;
+  border:1px solid var(--lg-edge) !important;
+  border-radius:24px !important;
+  box-shadow:var(--lg-rim),var(--lg-drop) !important;
+}
+/* 面板內的小卡片：只用透光填色，不重複模糊 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(.ntpc-v127-work-row,.ntpc-v128-feature){
+  background:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.035)) !important;
+  border-color:rgba(255,255,255,.13) !important;
+  border-radius:18px !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22) !important;
+}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(.ntpc-v127-work-row,.ntpc-v128-feature:not(.is-locked)):hover{
+  background:linear-gradient(135deg,rgba(255,255,255,.19),rgba(255,255,255,.07)) !important;
+  border-color:rgba(255,255,255,.30) !important;
+}
+/* 快速入口與首頁 Banner：保留原色，加上圓角與高光 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v127-quick-entry>button{
+  border-radius:22px !important;
+  border-color:rgba(255,255,255,.22) !important;
+  box-shadow:var(--lg-rim),0 8px 22px rgba(0,0,0,.24) !important;
+}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui #tab-home .ntpc-v127-home-hero{
+  border-radius:28px !important;
+  border-color:rgba(255,255,255,.24) !important;
+  box-shadow:var(--lg-rim),var(--lg-drop) !important;
+}
+/* 導覽項目：膠囊形玻璃 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v127-nav-item,html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v128-header-icon,html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v128-more summary{border-radius:999px !important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v127-nav-item:not(.is-active):hover,html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v128-header-icon{
+  background:rgba(255,255,255,.09) !important;
+  border-color:rgba(255,255,255,.18) !important;
+}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v127-nav-item.is-active{
+  background:linear-gradient(135deg,rgba(255,255,255,.24),rgba(214,176,106,.20) 55%,rgba(255,255,255,.08)) !important;
+  border-color:rgba(255,255,255,.30) !important;
+  box-shadow:var(--lg-rim),0 6px 18px rgba(0,0,0,.22) !important;
+}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .ntpc-v127-aside-footer{
+  background:var(--lg-fill),rgba(255,255,255,.03) !important;
+  border-color:var(--lg-edge) !important;border-radius:22px !important;
+  box-shadow:var(--lg-rim) !important;
+}
+/* 下拉選單與提示視窗：底色較深以確保可讀 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(#desktop-more-menu,#mobile-more-menu,.app-toast,.app-confirm-card,.submit-success-card){
+  background:var(--lg-fill),rgba(20,22,30,.86) !important;
+  border:1px solid var(--lg-edge) !important;
+  border-radius:24px !important;
+  box-shadow:var(--lg-rim),0 20px 50px rgba(0,0,0,.45) !important;
+}
+/* 彈出視窗 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(#modal-login,#modal-report,#modal-report-detail,#modal-punishment,#modal-punishment-detail,#modal-fire-punishment,#modal-ems-report,#modal-ems-detail,#modal-feedback,#modal-faq-issue,#modal-handover,#modal-edit,#modal-edit-review-status,#modal-review-reject,#modal-create-user,#modal-edit-user,#modal-remark,#modal-lookup-detail,#modal-lookup-post,#modal-clock,#modal-admin-clock,#modal-jx-report,#modal-jx-view,#modal-jx-clock,#modal-jx-hospital,#modal-jx-checkout,#modal-jx-reject,#modal-police-document-choice,#modal-police-traffic,#modal-police-interview,#modal-police-forensic,#modal-academy-code-management,#modal-academy-wanted,#modal-academy-wanted-detail,#ntpc-academy-issue-overlay,#site-agreement-modal,#police-duty-details-modal,#fire-duty-details-modal,#ntpc-vehicle-revocation-modal,#ntpc-bot-key-overlay){background:rgba(6,8,14,.48) !important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(#modal-login,#modal-report,#modal-report-detail,#modal-punishment,#modal-punishment-detail,#modal-fire-punishment,#modal-ems-report,#modal-ems-detail,#modal-feedback,#modal-faq-issue,#modal-handover,#modal-edit,#modal-edit-review-status,#modal-review-reject,#modal-create-user,#modal-edit-user,#modal-remark,#modal-lookup-detail,#modal-lookup-post,#modal-clock,#modal-admin-clock,#modal-jx-report,#modal-jx-view,#modal-jx-clock,#modal-jx-hospital,#modal-jx-checkout,#modal-jx-reject,#modal-police-document-choice,#modal-police-traffic,#modal-police-interview,#modal-police-forensic,#modal-academy-code-management,#modal-academy-wanted,#modal-academy-wanted-detail,#ntpc-academy-issue-overlay,#site-agreement-modal,#police-duty-details-modal,#fire-duty-details-modal,#ntpc-vehicle-revocation-modal,#ntpc-bot-key-overlay)>:is(div,form,section){
+  background:var(--lg-fill),rgba(22,25,34,.74) !important;
+  border:1px solid rgba(255,255,255,.20) !important;
+  border-radius:28px !important;
+  box-shadow:var(--lg-rim),0 30px 80px rgba(0,0,0,.50) !important;
+}
+/* 輸入欄位與按鈕 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(input,textarea,select):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not(#police-sub-radio):not(#police-sub-radio *){
+  background-color:rgba(8,10,16,.46) !important;
+  border-color:rgba(255,255,255,.18) !important;
+  border-radius:14px !important;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.10) !important;
+}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui main button:not(#police-sub-radio):not(#police-sub-radio *):is(.rounded-lg,.rounded-xl){border-radius:999px !important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui main button:is(.flex-col,.grid,.text-left):not(#police-sub-radio):not(#police-sub-radio *):is(.rounded-lg,.rounded-xl){border-radius:18px !important;}
+
+/* 背景模糊（折射感）。「低效能」模式下自動停用 */
+html:not(#_):not(#_):not(#_):not(.ntpc-perf-low) body.ntpc-premium-ui :is(body>header,.ntpc-v127-aside,#desktop-more-menu,#mobile-more-menu,.app-toast,.app-confirm-card),
+html:not(#_):not(#_):not(#_):not(.ntpc-perf-low) body.ntpc-premium-ui>header,
+html:not(#_):not(#_):not(#_):not(.ntpc-perf-low) body.ntpc-premium-ui :is(#tab-home :is(.ntpc-v127-work,.ntpc-v128-quick-wrap,.ntpc-v127-home-update,.ntpc-v128-features,.ntpc-v128-all-features),#tab-home>section[aria-labelledby="home-police-updates-title"],#ntpc-home-review-card,#site-announcement-bar.ntpc-v127-announcement,#tab-dashboard .dashboard-card,.ntpc-duty-v2-panel,.ntpc-dev-panel,.glass-panel,.ntpc-pref-card,.ntpc-maint-card),
+html:not(#_):not(#_):not(#_):not(.ntpc-perf-low) body.ntpc-premium-ui :is(#modal-login,#modal-report,#modal-report-detail,#modal-punishment,#modal-punishment-detail,#modal-fire-punishment,#modal-ems-report,#modal-ems-detail,#modal-feedback,#modal-faq-issue,#modal-handover,#modal-edit,#modal-edit-review-status,#modal-review-reject,#modal-create-user,#modal-edit-user,#modal-remark,#modal-lookup-detail,#modal-lookup-post,#modal-clock,#modal-admin-clock,#modal-jx-report,#modal-jx-view,#modal-jx-clock,#modal-jx-hospital,#modal-jx-checkout,#modal-jx-reject,#modal-police-document-choice,#modal-police-traffic,#modal-police-interview,#modal-police-forensic,#modal-academy-code-management,#modal-academy-wanted,#modal-academy-wanted-detail,#ntpc-academy-issue-overlay,#site-agreement-modal,#police-duty-details-modal,#fire-duty-details-modal,#ntpc-vehicle-revocation-modal,#ntpc-bot-key-overlay)>:is(div,form,section){
+  -webkit-backdrop-filter:var(--lg-blur) !important;
+  backdrop-filter:var(--lg-blur) !important;
+}
+/* 手機、中效能與省電裝置：減輕模糊量 */
+@media (max-width:700px){ :root{--lg-blur:blur(12px) saturate(150%);} }
+html.ntpc-perf-medium,html.performance-lite{--lg-blur:blur(10px) saturate(140%);}
+/* 手機側欄抽屜需較不透明，避免與內容重疊 */
+@media (max-width:1099px){ html:not(#_):not(#_):not(#_) body.ntpc-premium-ui #ntpc-v127-sidebar{background:var(--lg-fill),rgba(20,22,30,.88) !important;} }
+/* 低效能、不支援模糊、或系統要求降低透明度時，改用較實的底色 */
+html.ntpc-perf-low{--lg-tint:rgba(28,31,40,.94);}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ :root{--lg-tint:rgba(28,31,40,.94);} }
+@media (prefers-reduced-transparency:reduce){ :root{--lg-tint:rgba(28,31,40,.97);--lg-blur:none;} }
+</style>
+
+<!-- 【案件報告草稿自動儲存】定位：ntpc-report-draft。草稿只存在本機瀏覽器，保留 7 天。 -->
+<script id="ntpc-report-draft">
+(function(){
+    const TEXT=['report-title','report-content','report-suspect-id','report-suspect-name','report-suspect-vehicle','report-postal-code','report-command','report-video-link-1','report-video-link-2','report-video-link-3'];
+    const CHECKS=['report-support-unit','report-violation'];
+    const TTL=7*24*60*60*1000;
+    const $=id=>document.getElementById(id);
+    let key=null,timer=null;
+    const read=k=>{try{const d=JSON.parse(localStorage.getItem(k)||'null');if(d&&Date.now()-d.at<TTL)return d;localStorage.removeItem(k);}catch(_){}return null;};
+    function status(text){
+        let bar=$('ntpc-draft-bar');
+        if(!bar){
+            const anchor=$('report-title-wrap');if(!anchor)return;
+            bar=document.createElement('div');bar.id='ntpc-draft-bar';
+            bar.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#a6a5a7;margin-bottom:8px;grid-column:1/-1';
+            bar.innerHTML='<span role="status"></span><button type="button" style="text-decoration:underline;color:#d5b882;min-height:32px">清除草稿</button>';
+            bar.querySelector('button').onclick=()=>{try{localStorage.removeItem(key);}catch(_){}clearTimeout(timer);timer=null;fill({});status('草稿已清除');};
+            anchor.parentNode.insertBefore(bar,anchor);
+        }
+        bar.style.display=key?'flex':'none';
+        bar.querySelector('span').textContent=text;
+    }
+    function fill(d){
+        TEXT.forEach(id=>{const el=$(id);if(el)el.value=d.text?.[id]||'';});
+        CHECKS.forEach(name=>document.querySelectorAll('input[name="'+name+'"]').forEach(cb=>{cb.checked=!!d.checks?.[name]?.includes(cb.value);}));
+        const org=$('report-organized-crime');if(org)org.checked=!!d.organized;
+        const units=d.checks?.['report-support-unit']||[],summary=$('report-support-summary');
+        if(summary)summary.textContent=units.length?units.join('、'):'選擇支援單位';
+        if(typeof updateViolationJailTotal==='function')updateViolationJailTotal('report');
+    }
+    function save(){
+        clearTimeout(timer);timer=null;
+        if(!key)return;
+        const old=read(key),text={},checks={};
+        TEXT.forEach(id=>{text[id]=$(id)?.value||'';});
+        CHECKS.forEach(name=>{
+            const boxes=[...document.querySelectorAll('input[name="'+name+'"]')];
+            checks[name]=boxes.length?boxes.filter(cb=>cb.checked).map(cb=>cb.value):(old?.checks?.[name]||[]);
+        });
+        const organized=!!$('report-organized-crime')?.checked;
+        try{
+            if(!organized&&!Object.values(text).some(v=>v.trim())&&!Object.values(checks).some(v=>v.length)){localStorage.removeItem(key);return;}
+            localStorage.setItem(key,JSON.stringify({at:Date.now(),text,checks,organized}));
+            status('草稿已自動儲存 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}));
+        }catch(_){status('無法儲存草稿，請勿關閉頁面');}
+    }
+    window.ntpcDraftFlush=()=>{if(timer)save();};
+    window.ntpcDraftClear=()=>{clearTimeout(timer);timer=null;try{if(key)localStorage.removeItem(key);}catch(_){}fill({});key=null;};
+    window.ntpcDraftRestore=(account,dept)=>{
+        key=account?'ntpc_report_draft_v1:'+String(account).toLowerCase()+':'+dept:null;
+        if(!key){status('');return;}
+        const d=read(key);
+        fill(d||{});
+        status(d?'已還原 '+new Date(d.at).toLocaleString('zh-TW',{hour12:false})+' 的草稿':'填寫內容會自動儲存');
+    };
+    const onEdit=e=>{if(!key||!e.target.closest?.('#modal-report'))return;clearTimeout(timer);timer=setTimeout(save,500);};
+    document.addEventListener('input',onEdit);
+    document.addEventListener('change',onEdit);
+    window.addEventListener('pagehide',()=>window.ntpcDraftFlush());
 })();
 </script>
 </body>
