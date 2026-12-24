@@ -374,9 +374,9 @@ if(!ntpcMaintGuard('adminBot')){return;}
           const messageId=String(p.message_id||'');
           if(!ntpcBotConsoleSnowflake(messageId))return showToast('此面板缺少可確認的原訊息 ID，為避免誤刪已停止操作','warning');
           const cid=String(p.channel_id),label=String(p.title||'未命名面板');
-          if(!confirm('確定要刪除「'+label+'」？\n頻道：'+cid+'\nDiscord 原面板訊息與 Bot 面板設定會移除；已開的客服單、頻道及紀錄不會刪除。'))return;
+          if(!await showConfirm('確定要刪除「'+label+'」？\n頻道：'+cid+'\nDiscord 原面板訊息與 Bot 面板設定會移除；已開的客服單、頻道及紀錄不會刪除。'))return;
           const suffix=cid.slice(-6);
-          if(prompt('最後確認：請輸入頻道 ID 最後 6 碼「'+suffix+'」才能刪除。')!==suffix)return;
+          if(await ntpcPrompt('最後確認：請輸入頻道 ID 最後 6 碼「'+suffix+'」才能刪除。','刪除面板')!==suffix)return;
           ntpcBotConsoleActionBusy=true;
           try{
             const action=isSite?'site_panel_delete':'panel_delete';
@@ -562,7 +562,7 @@ ntpcBotConsolePickMoney(document.getElementById('ntpc-bot-money-edit-id').value.
           if(!ntpcCanConfigureIntegrations(currentUser))return;
           if(!ntpcBotConsoleReady||Date.now()/1000-ntpcBotConsoleUpdatedAt>=600)return showToast('Bot 尚未同步，請先按「同步最新設定」','warning');
           if(ntpcBotConsoleActionBusy)return;
-          if(!confirm((action==='site_subject_upsert'?'儲存票務主題':'在指定頻道發布／更新面板')+'？執行後會有管理紀錄。'))return;
+          if(!await showConfirm((action==='site_subject_upsert'?'儲存票務主題':'在指定頻道發布／更新面板')+'？執行後會有管理紀錄。'))return;
           ntpcBotConsoleActionBusy=true;
           try{
             const result=await ntpcBotConsoleRequest('/api/bot-console/action',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({action,payload})},20000);
@@ -807,7 +807,7 @@ if(!ntpcMaintGuard('adminBot')){return;}
           const names={panel_update:'更新客服票務',money_create:'新增金錢排程',money_update:'修改金錢排程',money_cancel:'取消金錢排程',message_send:'發布 Discord 訊息',message_edit:'編輯 Discord 訊息'};
           ntpcBotConsoleActionBusy=true;
           try{
-            if(!confirm('確定要'+(names[action]||action)+'？這是正式操作，會留下管理紀錄。'))return;
+            if(!await showConfirm('確定要'+(names[action]||action)+'？這是正式操作，會留下管理紀錄。'))return;
             const data=await ntpcBotConsoleRequest('/api/bot-console/action',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({action,payload})},20000);
             showToast('操作已加入 Bot 佇列；這不代表執行完成。請稍後在操作紀錄確認成功或失敗。','success','已受理');
             await ntpcBotConsoleRefresh();
@@ -13222,7 +13222,7 @@ if(!ntpcMaintGuard(...ntpcMaintCollectionKeys(document.getElementById('remark-ta
             const remarkText = document.getElementById('remark-text-input').value.trim();
 
             if (!remarkText) {
-                alert('請輸入批示內容！');
+                showToast('請輸入批示內容！','warning');
                 return;
             }
 
@@ -15059,7 +15059,7 @@ async function calculateMemberHours(dept) {
 
             const query = String(memberEl?.value || '').trim();
             if (!query || !startInput || !endInput) {
-                alert(dept === 'police' ? '請輸入員警編號／登入帳號並輸入起始與結束年月日區間！' : '請完整選擇人員並輸入起始與結束年月日區間！');
+                showToast(dept === 'police' ? '請輸入員警編號／登入帳號並輸入起始與結束年月日區間！' : '請完整選擇人員並輸入起始與結束年月日區間！', 'warning');
                 return;
             }
 
@@ -15067,7 +15067,7 @@ async function calculateMemberHours(dept) {
             const endDate = new Date(endInput + 'T23:59:59');
 
             if (startDate > endDate) {
-                alert('起始日期不得晚於結束日期！');
+                showToast('起始日期不得晚於結束日期！','warning');
                 return;
             }
 
@@ -21975,8 +21975,8 @@ async function ntpcCreateStudent(){
 async function ntpcDeleteAcademyStudent(){
             if(!ntpcTeacherAuth || !ntpcSelectedStudent || !ntpcStudentInfo)return showToast('請先選取有效專生','warning');
             const name=ntpcStudentInfo.rp_name;
-            if(!confirm(`確定要刪除「${name}」的專生身分嗎？\n\n會移除：學員名單、考核成績、授權代碼、報告及附件。此操作無法復原。`))return;
-            const typed=prompt('為防誤刪，請完整輸入此專生的 RP 名稱：', '');
+            if(!await showConfirm(`確定要刪除「${name}」的專生身分嗎？\n\n會移除：學員名單、考核成績、授權代碼、報告及附件。此操作無法復原。`))return;
+            const typed=await ntpcPrompt('為防誤刪，請完整輸入此專生的 RP 名稱：','刪除專生身分');
             if(typed===null)return;
             if(typed!==name)return showToast('RP 名稱不符，已取消刪除','warning');
             try{
@@ -22084,7 +22084,7 @@ async function ntpcConfirmAcademyIssue(){
             if(!/^\d{1,4}$/.test(rawNumber)||Number(rawNumber)<11)return showToast('請輸入有效證書編號，例如 0011','warning');
             if(!instructorName)return showToast('請填寫技術教官姓名','warning');
             const description={A:'優秀',B:'還不錯但要注意',C:'多多包涵，勉強畢業'}[grade];
-            if(!confirm(`確認核發畢業證書？\n學員：${ntpcStudentInfo?.rp_name||''}\n證書編號：${String(Number(rawNumber)).padStart(4,'0')}\n評等：${grade}（${description}）\n技術教官：${instructorName}\n\n核發後成績及證書資料將鎖定，編號不可回收。`))return;
+            if(!await showConfirm(`確認核發畢業證書？\n學員：${ntpcStudentInfo?.rp_name||''}\n證書編號：${String(Number(rawNumber)).padStart(4,'0')}\n評等：${grade}（${description}）\n技術教官：${instructorName}\n\n核發後成績及證書資料將鎖定，編號不可回收。`))return;
             const btn=document.getElementById('ntpc-academy-issue-confirm');
             if(btn?.disabled)return;
             if(btn)btn.disabled=true;
@@ -28622,7 +28622,7 @@ async function ntpcWriteVehicleRevocation(patch) {
   finally{ntpcVehicleRevocationBusy=false;}
 }
 function ntpcSubmitVehicleRevocation(event){event.preventDefault();const until=document.getElementById('ntpc-vehicle-revocation-until').value,reason=document.getElementById('ntpc-vehicle-revocation-reason').value.trim();if(!until||reason.length<3)return showToast('請填寫到期日與至少3字的原因。','warning');ntpcWriteVehicleRevocation({revocationUntil:until,revocationReason:reason});}
-function ntpcRemoveVehicleRevocation(){if(!confirm('確定解除此車輛的吊銷狀態？將保留最後操作人與時間。'))return;ntpcWriteVehicleRevocation({revocationUntil:'',revocationReason:''});}
+async function ntpcRemoveVehicleRevocation(){if(!await showConfirm('確定解除此車輛的吊銷狀態？將保留最後操作人與時間。'))return;ntpcWriteVehicleRevocation({revocationUntil:'',revocationReason:''});}
 async function ntpcProfileLoadAwards(){
   const host=document.getElementById('ntpc-profile-awards-result');if(!host||!currentUser)return;
   host.textContent='正在查詢本人獎懲…';
@@ -31465,12 +31465,12 @@ function renderRoster(){
    row=document.createElement('div');row.className='ntpc-v22-member-entry';
    const profileButton=document.createElement('button');profileButton.type='button';profileButton.className='ntpc-v22-radio-member ntpc-profile-trigger';
    const kickButton=document.createElement('button');kickButton.type='button';kickButton.className='ntpc-v22-member-kick';kickButton.textContent='移除';kickButton.title='管理中心：強制移除此成員的無線電連線';
-   kickButton.addEventListener('click',event=>{
+   kickButton.addEventListener('click',async event=>{
     event.stopPropagation();
     const targetId=kickButton.dataset.targetId;
     const m=roster.find(x=>String(x.id)===targetId);
     if(!admin||!m||targetId===myId)return;
-    if(confirm('確定移除 '+String(m.name||m.memberId)+' 的無線電連線？\n此操作只會移出頻道，不會刪除網站帳號。'))send({type:'kick',targetId});
+    if(await showConfirm('確定移除 '+String(m.name||m.memberId)+' 的無線電連線？\n此操作只會移出頻道，不會刪除網站帳號。'))send({type:'kick',targetId});
    });
    const avatar=document.createElement('span');avatar.className='ntpc-v22-radio-avatar';
    const info=document.createElement('span');info.className='ntpc-v22-radio-member-info';
@@ -34039,6 +34039,424 @@ html.ntpc-perf-low{--lg-rim:inset 0 1px 0 rgba(255,255,255,.2);--lg-drop:0 0 0 t
     document.addEventListener('input',onEdit);
     document.addEventListener('change',onEdit);
     window.addEventListener('pagehide',()=>window.ntpcDraftFlush());
+})();
+</script>
+<style id="ntpc-premium-ux">
+/* 確認框 */
+#app-confirm-overlay,#app-prompt-overlay{z-index:2147483000!important;}
+#app-confirm-message{white-space:pre-line;}
+#app-confirm-overlay.is-danger #app-confirm-ok{background:#b4343f!important;box-shadow:0 10px 26px rgba(180,52,63,.3)!important;color:#fff!important;}
+#app-prompt-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(2,6,23,.78);}
+#app-prompt-input{width:100%;margin-top:1rem;padding:.7rem .9rem;border-radius:.8rem;border:1px solid rgba(255,255,255,.16);background:#0e1119;color:#fff;text-align:center;}
+#app-prompt-overlay .app-confirm-actions button{min-height:46px;border-radius:.85rem;font-weight:700;border:1px solid rgba(255,255,255,.14);}
+#app-prompt-overlay .is-ok{background:#b4343f;color:#fff;}
+/* 分頁切換 */
+[id^="tab-"]:not(.hidden){animation:ntpcTabIn .22s ease-out;}
+@keyframes ntpcTabIn{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+/* 按鈕回饋 */
+button:not(:disabled):active{scale:.97;}
+button.ntpc-busy,button.ntpc-done{position:relative;color:transparent!important;}
+button.ntpc-busy>*,button.ntpc-done>*{visibility:hidden;}
+button.ntpc-busy::after{content:'';position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:ntpcSpin .7s linear infinite;}
+button.ntpc-done::after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px;}
+@keyframes ntpcSpin{to{transform:rotate(360deg)}}
+/* 載入骨架 */
+.ntpc-skel::after{content:'';display:block;height:56px;margin-top:12px;border-radius:12px;background:
+ linear-gradient(100deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%) 0 0/220% 100%,
+ linear-gradient(rgba(255,255,255,.055),rgba(255,255,255,.055)) 0 6px/45% 10px no-repeat,
+ linear-gradient(rgba(255,255,255,.04),rgba(255,255,255,.04)) 0 26px/80% 10px no-repeat,
+ linear-gradient(rgba(255,255,255,.03),rgba(255,255,255,.03)) 0 46px/62% 10px no-repeat;animation:ntpcShimmer 1.3s linear infinite;}
+@keyframes ntpcShimmer{from{background-position:180% 0,0 6px,0 26px,0 46px}to{background-position:-60% 0,0 6px,0 26px,0 46px}}
+/* 空狀態 */
+.ntpc-empty{text-align:center!important;padding-top:1.25rem!important;padding-bottom:1.25rem!important;}
+.ntpc-empty::before{content:'';display:block;width:64px;height:58px;margin:0 auto 8px;background:center/contain no-repeat;opacity:.75;}
+.ntpc-empty-action{background:transparent!important;display:block;margin:12px auto 0;padding:7px 18px;border-radius:999px;border:1px solid rgba(214,176,106,.45);color:#e6c98f;font-size:13px;font-weight:600;}
+/* 統一圓角、陰影與邊框；金色只留給重點元件 */
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .rounded-3xl{border-radius:18px!important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .rounded-2xl{border-radius:16px!important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .rounded-xl{border-radius:12px!important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui :is(.shadow-xl,.shadow-2xl){box-shadow:0 14px 34px rgba(0,0,0,.26)!important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .border-slate-800{border-color:rgba(255,255,255,.08)!important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui .border-slate-700{border-color:rgba(255,255,255,.12)!important;}
+html:not(#_):not(#_):not(#_) body.ntpc-premium-ui button>i.fa-solid:first-child{width:1.15em;text-align:center;}
+@media(prefers-reduced-motion:reduce){[id^="tab-"]:not(.hidden),.ntpc-skel::after{animation:none!important;}}
+</style>
+<script id="ntpc-premium-ux-js">
+(function(){
+  'use strict';
+  /* 危險操作：紅色按鈕，預設焦點放在「取消」 */
+  const baseConfirm=window.showConfirm;
+  if(typeof baseConfirm==='function'){
+    window.showConfirm=function(message,...rest){
+      const danger=/刪除|移除|解除|吊銷|無法復原|不可回收/.test(String(message)+String(rest[0]||''));
+      document.getElementById('app-confirm-overlay')?.classList.toggle('is-danger',danger);
+      const result=baseConfirm.call(this,message,...rest);
+      if(danger) setTimeout(()=>document.getElementById('app-confirm-cancel')?.focus(),100);
+      return result;
+    };
+  }
+  /* 取代 prompt()：回傳輸入字串，取消回傳 null */
+  window.ntpcPrompt=function(message,title){
+    return new Promise(resolve=>{
+      document.getElementById('app-prompt-overlay')?.ntpcCancel();
+      const o=document.createElement('div'); o.id='app-prompt-overlay';
+      o.innerHTML='<div class="app-confirm-card" role="dialog" aria-modal="true"><div class="text-xl font-bold text-white text-center"></div><p class="text-sm text-slate-300 text-center mt-2"></p><input id="app-prompt-input" autocomplete="off"><div class="app-confirm-actions"><button type="button">取消</button><button type="button" class="is-ok">確定</button></div></div>';
+      o.querySelector('.text-xl').textContent=title||'請確認';
+      o.querySelector('p').textContent=message;
+      const input=o.querySelector('input'), [cancel,ok]=o.querySelectorAll('button');
+      const done=v=>{o.remove();resolve(v);};
+      o.ntpcCancel=()=>done(null);
+      cancel.onclick=()=>done(null); ok.onclick=()=>done(input.value);
+      o.addEventListener('keydown',e=>{ if(e.key==='Escape'){e.stopPropagation();done(null);} if(e.key==='Enter'&&e.target===input){e.preventDefault();done(input.value);} });
+      document.body.appendChild(o); setTimeout(()=>input.focus(),30);
+    });
+  };
+
+  /* 送出中轉圈、成功打勾 */
+  let lastButton=null, lastAt=0, successAt=0;
+  document.addEventListener('click',e=>{const b=e.target.closest?.('button'); if(b){lastButton=b;lastAt=Date.now();}},true);
+  document.addEventListener('submit',e=>{const b=e.submitter||e.target.querySelector?.('[type=submit]'); if(b){lastButton=b;lastAt=Date.now();}},true);
+  const baseSuccess=window.showSubmitSuccessAnimation;
+  if(typeof baseSuccess==='function') window.showSubmitSuccessAnimation=function(){successAt=Date.now();return baseSuccess.apply(this,arguments);};
+  function busy(b){ if(!b.classList.contains('ntpc-busy')){b.dataset.ntpcBusyAt=Date.now();b.classList.add('ntpc-busy');} }
+  function idle(b){
+    if(!b.classList.contains('ntpc-busy'))return;
+    b.classList.remove('ntpc-busy');
+    if(successAt>=Number(b.dataset.ntpcBusyAt)){b.classList.add('ntpc-done');setTimeout(()=>b.classList.remove('ntpc-done'),900);}
+  }
+  /* 網站原本送出時會停用按鈕：剛點過又被停用，就視為處理中 */
+  new MutationObserver(list=>list.forEach(m=>{
+    const b=m.target; if(b.tagName!=='BUTTON')return;
+    if(b.disabled){ if(b===lastButton&&Date.now()-lastAt<1500&&!b.querySelector('.fa-spin'))busy(b); }
+    else idle(b);
+  })).observe(document.body,{subtree:true,attributes:true,attributeFilter:['disabled']});
+  /* 原本沒有停用按鈕的送出函式：補上處理中狀態並防止連點 */
+  ['submitReport','submitEMSReport','submitJXReport','jxHospitalSave','ntpcSubmitVehicleRevocation','ntpcV2SubmitCredentialRequest','ntpcSaveScores','saveHandoverNote','saveERLCConfig','saveFeedbackAdmin','saveDiscordWebhookSettings','ntpcSaveOwnPhotoLink'].forEach(name=>{
+    const fn=window[name]; if(typeof fn!=='function')return;
+    window[name]=function(...args){
+      const b=Date.now()-lastAt<800?lastButton:null;
+      const result=fn.apply(this,args);
+      if(b&&result&&typeof result.then==='function'&&!b.disabled){
+        busy(b); b.disabled=true;
+        const end=()=>{b.disabled=false;idle(b);};
+        result.then(end,end);
+      }
+      return result;
+    };
+  });
+  /* submit-report-btn 是直接綁定函式，上面的停用偵測即可涵蓋 */
+
+  /* 骨架屏與空狀態 */
+  const LOADING=/^.{0,16}(載入中|讀取中|同步中|查詢中)\s*[.…。]*$/;
+  const EMPTY=/^(目前沒有|目前尚無|尚無|尚未有|查無|沒有符合)/;
+  const ACTIONS={'notification-tab-list':['回到首頁',()=>window.switchTab('home')],'profile-notification-list':['回到首頁',()=>window.switchTab('home')]};
+  function mark(el){
+    if(!/^(DIV|P|TD|LI)$/.test(el.tagName))return;
+    if([...el.children].some(c=>c.tagName!=='I'&&!c.classList.contains('ntpc-empty-action')))return;
+    const own=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join('').trim();
+    const loading=own.length>0&&LOADING.test(own);
+    const empty=!loading&&own.length<60&&EMPTY.test(own)&&el.parentElement?.children.length===1;
+    el.classList.toggle('ntpc-skel',loading);
+    el.classList.toggle('ntpc-empty',empty);
+    const action=empty&&ACTIONS[el.parentElement.id];
+    if(action&&!el.querySelector('.ntpc-empty-action')){
+      const b=document.createElement('button'); b.type='button'; b.className='ntpc-empty-action'; b.textContent=action[0]; b.onclick=action[1]; el.appendChild(b);
+    }
+  }
+  const art=document.querySelector('.ntpc-mascot-art')?.src;
+  if(art){const st=document.createElement('style');st.textContent='.ntpc-empty::before{background-image:url("'+art+'")}';document.head.appendChild(st);}
+
+  /* 數字跳動 */
+  const COUNTERS='#ntpc-duty-v2-pending-count,#police-current-duty-count,#fire-current-duty-count,.ntpc-duty-v2-stat strong';
+  const still=window.matchMedia('(prefers-reduced-motion: reduce)');
+  function countUp(el){
+    const text=el.textContent;
+    if(text===el.ntpcWrote)return;
+    cancelAnimationFrame(el.ntpcFrame);
+    const m=text.match(/^(\D*)(\d+)(\D*)$/);
+    if(!m){el.ntpcWrote=undefined;return;}
+    const from=el.ntpcValue||0, to=Number(m[2]); el.ntpcValue=to;
+    if(from===to||still.matches||document.hidden){el.ntpcWrote=text;return;}
+    const start=performance.now();
+    const step=now=>{
+      const t=Math.min(1,Math.max(0,(now-start)/600));
+      el.ntpcWrote=m[1]+Math.round(from+(to-from)*(1-Math.pow(1-t,3)))+m[3];
+      el.textContent=el.ntpcWrote;
+      if(t<1)el.ntpcFrame=requestAnimationFrame(step);
+    };
+    step(start);
+  }
+
+  const pending=new Set(); let queued=false;
+  function flush(){
+    queued=false;
+    pending.forEach(el=>{ if(!el.isConnected)return;
+      if(el.matches(COUNTERS))countUp(el);
+      mark(el); el.querySelectorAll('div,p,td,li').forEach(mark); });
+    pending.clear();
+  }
+  function queue(el){ if(el&&el.nodeType===1){pending.add(el); if(!queued){queued=true;setTimeout(flush,30);}} }
+  new MutationObserver(list=>list.forEach(m=>{
+    queue(m.target.nodeType===3?m.target.parentElement:m.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true});
+  queue(document.body);
+})();
+</script>
+<style id="ntpc-minimize-style">
+.ntpc-min{display:none!important;}
+.ntpc-min-btn{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;margin-right:6px;}
+.ntpc-min-btn:hover{border-color:rgba(214,176,106,.55);color:#e6c98f;}
+#ntpc-dock{position:fixed;right:0;top:38%;z-index:90;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;}
+.ntpc-dock-chip{pointer-events:auto;width:196px;padding:10px 12px;border-radius:14px 0 0 14px;border:1px solid rgba(214,176,106,.45);border-right:0;background:rgba(22,24,33,.98);color:#f2ecdf;box-shadow:0 12px 28px rgba(0,0,0,.35);animation:ntpcDockIn .22s ease-out;}
+.ntpc-dock-chip b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ntpc-dock-chip small{display:block;font-size:11px;color:#94a3b8;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ntpc-dock-chip button{font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:transparent;color:inherit;margin-right:6px;}
+.ntpc-dock-chip button[data-restore]{background:#d6b06a;border-color:#d6b06a;color:#17181c;}
+@keyframes ntpcDockIn{from{opacity:0;translate:40px 0}to{opacity:1;translate:0 0}}
+@media(max-width:640px){#ntpc-dock{top:auto;bottom:96px;}.ntpc-dock-chip{width:158px;}}
+@media(prefers-reduced-motion:reduce){.ntpc-dock-chip{animation:none;}}
+</style>
+<script id="ntpc-minimize-js">
+(function(){
+  'use strict';
+  const MODALS={'modal-report':['填寫中的案件報告',true],'modal-police-interview':['填寫中的筆錄',true],'modal-ems-report':['填寫中的 EMS 報告',true],'modal-jx-report':['填寫中的民間報告',true],
+    'modal-report-detail':['案件報告',false],'modal-ems-detail':['EMS 報告',false],'modal-jx-view':['民間案件',false]};
+  const chips=new Map();
+  const account=()=>String((typeof currentUser!=='undefined'&&currentUser&&currentUser.account)||'');
+  const dock=document.createElement('div'); dock.id='ntpc-dock'; document.body.appendChild(dock);
+  let watchTimer=null;
+
+  function drop(id){
+    chips.get(id)?.el.remove(); chips.delete(id);
+    document.getElementById(id)?.classList.remove('ntpc-min');
+    if(!chips.size){clearInterval(watchTimer);watchTimer=null;}
+  }
+  /* 登出或換帳號時，縮小中的內容一律關閉 */
+  function checkAccount(){ chips.forEach((chip,id)=>{ if(chip.account!==account()){ document.getElementById(id)?.classList.add('hidden'); drop(id); } }); }
+
+  function minimize(id){
+    const modal=document.getElementById(id); if(!modal||chips.has(id))return;
+    const [kind,isForm]=MODALS[id];
+    const heading=modal.querySelector('h3'), caseId=modal.querySelector('#detail-id,#ems-detail-id');
+    const el=document.createElement('div'); el.className='ntpc-dock-chip';
+    el.innerHTML='<b></b><small></small><button type="button" data-restore>展開</button><button type="button" data-lookup>查身分</button>';
+    el.querySelector('b').textContent=(isForm?'📝 ':'📄 ')+kind;
+    el.querySelector('small').textContent=[caseId?.textContent,heading?.textContent].map(t=>(t||'').trim()).filter(Boolean).join('｜');
+    el.querySelector('[data-restore]').onclick=()=>drop(id);
+    const lookup=el.querySelector('[data-lookup]');
+    if(typeof window.switchPoliceSubTab!=='function') lookup.remove();
+    else lookup.onclick=()=>{ window.switchTab('police'); const tab=document.getElementById('tab-police'); if(tab&&!tab.classList.contains('hidden'))window.switchPoliceSubTab('citizen'); };
+    chips.set(id,{el,account:account()}); dock.appendChild(el);
+    modal.classList.add('ntpc-min');
+    if(!watchTimer) watchTimer=setInterval(checkAccount,1000);
+  }
+
+  Object.keys(MODALS).forEach(id=>{
+    const modal=document.getElementById(id); if(!modal)return;
+    const close=modal.querySelector('button[data-modal="'+id+'"],button[onclick*="closeJXReport"],button[onclick*="'+id+'"]');
+    if(!close)return;
+    const b=document.createElement('button'); b.type='button'; b.className='ntpc-min-btn'; b.title='縮小到旁邊'; b.setAttribute('aria-label','縮小到旁邊');
+    b.innerHTML='<i class="fa-solid fa-window-minimize" aria-hidden="true"></i>';
+    b.onclick=e=>{e.stopPropagation();minimize(id);};
+    const wrap=document.createElement('div'); wrap.style.cssText='display:flex;align-items:center;flex:none';
+    close.before(wrap); wrap.append(b,close);
+    /* 縮小期間被程式關閉，或同一視窗被拿去開另一筆：同步移除側邊卡片 */
+    new MutationObserver(records=>{
+      if(!chips.has(id))return;
+      const reopened=records.some(r=>String(r.oldValue||'').split(/\s+/).includes('ntpc-min'));
+      if(modal.classList.contains('hidden')||reopened) drop(id);
+    }).observe(modal,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+  });
+
+  /* 有縮小中的表單時，再按「填寫報告」改成展開原本那份，避免內容被清空 */
+  [['openReportModal','modal-report'],['openPoliceInterviewForm','modal-police-interview'],['openEditReportModal','modal-report'],['openEMSReportModal','modal-ems-report'],['openJXReport','modal-jx-report']].forEach(([name,id])=>{
+    const fn=window[name]; if(typeof fn!=='function')return;
+    window[name]=function(...args){
+      if(chips.has(id)){ drop(id); window.showToast?.('已展開縮小中的報告，請先送出或關閉它，再開新的。','warning'); return; }
+      return fn.apply(this,args);
+    };
+  });
+})();
+</script>
+<style id="ntpc-recent-and-official">
+/* 最近查詢 */
+.ntpc-recent{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid rgba(214,176,106,.25);background:rgba(214,176,106,.05);}
+.ntpc-recent[hidden]{display:none!important;}
+.ntpc-recent b{font-size:12px;color:#d6b06a;margin-right:4px;}
+.ntpc-recent button{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#e8e4da;}
+.ntpc-recent button:hover{border-color:#d6b06a;background:rgba(214,176,106,.14);}
+.ntpc-recent button[data-recent-clear]{margin-left:auto;border:0;color:#8b93a3;}
+.ntpc-fill-btn{margin-top:14px;font-size:12px;font-weight:700;padding:8px 16px;border-radius:10px;border:1px solid rgba(214,176,106,.45);background:rgba(214,176,106,.1);color:#f0d9a8;}
+/* 官網：分區指示改為滑動膠囊 */
+#ntpc-about-site#ntpc-about-site .ntpc-about-nav.ntpc-about-nav{min-height:0;padding:5px!important;gap:2px!important;border-radius:999px;position:relative;isolation:isolate;border:1px solid rgba(214,176,106,.22);background:rgba(16,17,21,.92);}
+#ntpc-about-site#ntpc-about-site .ntpc-about-nav .ntpc-glass-orb{display:none!important;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-nav button:not([data-about-close]){min-height:40px;padding:9px 15px!important;border-radius:999px!important;position:relative;z-index:2;background:transparent!important;text-shadow:none!important;transition:color .25s ease!important;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-nav button[aria-current="page"]{color:#1a150d!important;font-weight:800;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-nav button i{margin-right:6px;font-size:11px;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-nav .ntpc-nav-pill{position:absolute;z-index:1;left:0;top:0;border-radius:999px;background:linear-gradient(120deg,#f1d79d,#c9994f);box-shadow:0 6px 18px rgba(214,165,80,.35);pointer-events:none;transition:transform .42s cubic-bezier(.3,1.25,.4,1),width .42s cubic-bezier(.3,1.25,.4,1),height .2s;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-progress{position:absolute;left:0;bottom:-1px;height:2px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#c9994f,#f6e2b0);}
+/* 官網：人牌輪播 */
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits{display:block;position:relative;aspect-ratio:1.45;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits figure{position:absolute;left:0;top:10%;width:42%;cursor:pointer;transform-origin:50% 60%;box-shadow:0 14px 28px rgba(0,0,0,.34);will-change:translate,transform;transition:scale .35s ease,border-color .35s;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits figure[data-slot="0"]{translate:0% 0;transform:scale(0.84);z-index:1;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits figure[data-slot="1"]{translate:69% 0;transform:scale(1.08);z-index:3;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits figure[data-slot="2"]{translate:138% 0;transform:scale(0.84);z-index:2;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits .ntpc-shade{position:absolute;inset:0;background:#08090c;opacity:0;pointer-events:none;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits figure.is-focus{scale:1.14;z-index:10!important;border-color:#f0d29a;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits figure.is-focus .ntpc-shade{visibility:hidden;}
+/* 官網：卡片跟隨游標的光暈 */
+#ntpc-about-site#ntpc-about-site :is(.ntpc-about-category,.ntpc-about-dept,.ntpc-about-person,.ntpc-about-pillar){position:relative;overflow:hidden;translate:0 0;transition:translate .25s ease,border-color .25s ease,opacity .6s ease,transform .6s ease;}
+#ntpc-about-site#ntpc-about-site :is(.ntpc-about-category,.ntpc-about-dept,.ntpc-about-person,.ntpc-about-pillar)::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(240,208,140,.16),transparent 70%);}
+#ntpc-about-site#ntpc-about-site :is(.ntpc-about-category,.ntpc-about-dept,.ntpc-about-person,.ntpc-about-pillar):hover{translate:0 -6px;border-color:rgba(240,210,150,.5);}
+#ntpc-about-site#ntpc-about-site :is(.ntpc-about-category,.ntpc-about-dept,.ntpc-about-person,.ntpc-about-pillar):hover::after{opacity:1;}
+#ntpc-about-site#ntpc-about-site .ntpc-about-hero h1 em{background:linear-gradient(100deg,#c9994f 20%,#fff0c4 45%,#c9994f 70%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+@keyframes ntpcGoldSweep{0%,55%{background-position:100% 0}100%{background-position:-50% 0}}
+@media(prefers-reduced-motion:reduce){#ntpc-about-site#ntpc-about-site .ntpc-about-nav .ntpc-nav-pill,#ntpc-about-site#ntpc-about-site .ntpc-about-hero-portraits figure{transition:none;}#ntpc-about-site#ntpc-about-site .ntpc-about-hero h1 em{animation:none;}}
+</style>
+<script id="ntpc-recent-lookup-js">
+(function(){
+  'use strict';
+  const MAX=8, TTL=7*864e5;
+  const $=id=>document.getElementById(id);
+  const account=()=>String((typeof currentUser!=='undefined'&&currentUser&&currentUser.account)||'');
+  const key=()=>'ntpc_recent_lookup_v1:'+account();
+  function load(){ if(!account())return []; try{return (JSON.parse(localStorage.getItem(key())||'[]')).filter(x=>Date.now()-x.at<TTL);}catch(_){return [];} }
+  function save(list){ try{localStorage.setItem(key(),JSON.stringify(list.slice(0,MAX)));}catch(_){} }
+  const records=()=>[...((typeof lookupDemandState!=='undefined'&&lookupDemandState.citizen.rows)||[]),...((typeof appData!=='undefined'&&appData.citizenRecords)||[])];
+  const find=id=>records().find(r=>String(r.docId||r.id)===String(id));
+  function vehicleOf(r){
+    if(typeof ntpcCitizenSharedLastFive==='function'&&ntpcCitizenSharedLastFive(r))return '';
+    const cars=((typeof appData!=='undefined'&&appData.vehicleRecords)||[]).filter(v=>!v.decommissioned&&r.id5&&getLastFive(v.id5)===getLastFive(r.id5));
+    return cars.length===1?[cars[0].plate,cars[0].model].filter(Boolean).join('／'):'';
+  }
+  function remember(r){
+    if(!r||!account())return;
+    const item={name:String(r.name||''),id5:String(r.id5||''),vehicle:vehicleOf(r),at:Date.now()};
+    const old=load(), same=old.find(x=>x.name===item.name&&x.id5===item.id5);
+    if(same&&!item.vehicle)item.vehicle=same.vehicle;
+    save([item,...old.filter(x=>x!==same)]); render();
+  }
+  async function fill(item){
+    const modal=$('modal-report'); if(!modal)return;
+    const minimized=modal.classList.contains('ntpc-min');
+    if(modal.classList.contains('hidden')&&!minimized){
+      if(typeof window.openReportModal!=='function')return;
+      await window.openReportModal('police');
+      if(modal.classList.contains('hidden'))return;
+    }
+    const pairs=[['report-suspect-name',item.name],['report-suspect-id',item.id5],['report-suspect-vehicle',item.vehicle]].filter(([id,v])=>v&&$(id));
+    const clash=pairs.some(([id,v])=>$(id).value.trim()&&$(id).value.trim()!==v);
+    if(clash&&!await window.showConfirm('報告裡已經填了其他嫌疑人資料，要改成「'+item.name+'」嗎？','覆蓋嫌疑人資料','覆蓋','保留原本'))return;
+    pairs.forEach(([id,v])=>{const el=$(id);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});
+    window.showToast?.(minimized?'已帶入「'+item.name+'」，按「展開」回到報告。':'已帶入「'+item.name+'」的資料。','info');
+  }
+  const hosts=[];
+  function host(before,where){
+    const el=document.createElement('div'); el.className='ntpc-recent'; el.hidden=true; el.dataset.where=where;
+    before.before(el); hosts.push(el);
+  }
+  function render(){
+    const list=load();
+    hosts.forEach(el=>{
+      el.hidden=!list.length; el.textContent='';
+      if(!list.length)return;
+      const label=document.createElement('b'); label.textContent=el.dataset.where==='report'?'最近查詢（點一下帶入）':'最近查詢 → 帶入報告'; el.appendChild(label);
+      list.forEach(item=>{const b=document.createElement('button');b.type='button';b.textContent=item.name+(item.id5?'（'+item.id5+'）':'');b.onclick=()=>fill(item);el.appendChild(b);});
+      const clear=document.createElement('button');clear.type='button';clear.dataset.recentClear='1';clear.textContent='清除';clear.onclick=()=>{save([]);render();};el.appendChild(clear);
+    });
+  }
+  const unlocked=$('citizen-unlocked-view'); if(unlocked&&unlocked.firstElementChild)host(unlocked.firstElementChild,'lookup');
+  const grid=$('report-suspect-id')?.parentElement?.parentElement; if(grid)host(grid,'report');
+
+  /* 每張市民卡片加上「帶入報告」 */
+  const baseCard=window.renderCitizenCard;
+  if(typeof baseCard==='function') window.renderCitizenCard=function(r){
+    const id=String(r.docId||r.id||'').replace(/[&"<>]/g,'');
+    return baseCard.call(this,r).replace(/<\/div>\s*$/,'<button type="button" class="ntpc-fill-btn" data-ntpc-fill="'+id+'"><i class="fa-solid fa-file-import mr-1"></i>帶入案件報告</button></div>');
+  };
+  document.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-ntpc-fill]'); if(!b)return;
+    const r=find(b.dataset.ntpcFill); if(!r)return;
+    remember(r); fill(load()[0]);
+  });
+  /* 查詢結果 3 筆以內就記下來 */
+  const results=$('citizen-results'); let timer=null;
+  if(results) new MutationObserver(()=>{ clearTimeout(timer); timer=setTimeout(()=>{
+    if(!$('citizen-search-input')?.value.trim())return;
+    const cards=results.querySelectorAll('[data-ntpc-fill]');
+    if(cards.length&&cards.length<=3)[...cards].reverse().forEach(c=>remember(find(c.dataset.ntpcFill)));
+  },900); }).observe(results,{childList:true});
+  ['modal-report','citizen-unlocked-view','police-sub-citizen'].forEach(id=>{const el=$(id); if(el)new MutationObserver(render).observe(el,{attributes:true,attributeFilter:['class']});});
+  render();
+})();
+</script>
+<script id="ntpc-official-interactive-js">
+(function(){
+  'use strict';
+  const root=document.getElementById('ntpc-about-site'); if(!root)return;
+  const still=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const nav=root.querySelector('.ntpc-about-nav'), header=root.querySelector('.ntpc-about-header');
+  const icons={landing:'fa-house',government:'fa-landmark',citizen:'fa-people-group',police:'fa-shield-halved',fire:'fa-fire',civil:'fa-briefcase'};
+  if(nav){
+    nav.querySelectorAll('button').forEach(b=>{const k=b.dataset.aboutView||b.dataset.aboutCategory; if(icons[k]){const i=document.createElement('i');i.className='fa-solid '+icons[k];i.setAttribute('aria-hidden','true');b.prepend(i);}});
+    const pill=document.createElement('span'); pill.className='ntpc-nav-pill'; pill.setAttribute('aria-hidden','true'); nav.appendChild(pill);
+    const move=()=>{
+      const b=nav.querySelector('button[aria-current="page"]');
+      pill.style.opacity=b?'1':'0'; if(!b||!b.offsetWidth)return;
+      pill.style.width=b.offsetWidth+'px'; pill.style.height=b.offsetHeight+'px';
+      pill.style.transform='translate('+b.offsetLeft+'px,'+b.offsetTop+'px)';
+      if(nav.scrollWidth>nav.clientWidth)nav.scrollTo({left:b.offsetLeft-(nav.clientWidth-b.offsetWidth)/2,behavior:'smooth'});
+    };
+    new MutationObserver(move).observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current']});
+    if(window.ResizeObserver)new ResizeObserver(move).observe(nav);
+  }
+  if(header){
+    const bar=document.createElement('span'); bar.className='ntpc-about-progress'; header.appendChild(bar);
+    root.addEventListener('scroll',()=>{const max=root.scrollHeight-root.clientHeight; bar.style.transform='scaleX('+(max>0?root.scrollTop/max:0)+')';},{passive:true});
+  }
+  /* 人牌輪播：滑鼠移上去（手機點一下）停止並放大 */
+  root.querySelectorAll('.ntpc-about-hero-portraits').forEach(group=>{
+    const cards=[...group.querySelectorAll('figure')]; if(cards.length!==3)return;
+    cards.forEach((c,i)=>{c.dataset.slot=i;c.tabIndex=0;});
+    /* 動畫只建立一次，之後由瀏覽器合成器執行，不用 JS 每幀重畫 */
+    const PERIOD=15000, STEPS=36;
+    let hovering=false, pinned=null, onScreen=true;
+    const motions=[];
+    if(!still.matches&&cards[0].animate) cards.forEach((card,i)=>{
+      const shade=document.createElement('span'); shade.className='ntpc-shade'; shade.setAttribute('aria-hidden','true'); card.appendChild(shade);
+      const move=[], size=[], dim=[], depthOrder=[];
+      for(let k=0;k<=STEPS;k++){
+        const a=(k/STEPS+i/3)*Math.PI*2, depth=(Math.cos(a)+1)/2;
+        move.push({translate:(69+Math.sin(a)*70).toFixed(2)+'% 0'});
+        size.push({transform:'scale('+(0.82+depth*0.27).toFixed(3)+')'});
+        dim.push({opacity:((1-depth)*0.45).toFixed(3)});
+        depthOrder.push({zIndex:1+Math.round(depth*5)});
+      }
+      const timing={duration:PERIOD,iterations:Infinity};
+      motions.push(card.animate(move,timing),card.animate(size,timing),shade.animate(dim,timing),card.animate(depthOrder,timing));
+    });
+    /* 官網關閉、捲出畫面、分頁在背景或滑鼠停留時暫停 */
+    function run(){
+      const active=!root.hidden&&!document.hidden&&onScreen&&!hovering&&!pinned&&!group.querySelector('.is-focus');
+      motions.forEach(m=>active?m.play():m.pause());
+    }
+    function focus(card){ cards.forEach(c=>c.classList.toggle('is-focus',c===card)); group.classList.toggle('has-focus',!!card); run(); }
+    new MutationObserver(run).observe(root,{attributes:true,attributeFilter:['hidden']});
+    document.addEventListener('visibilitychange',run);
+    if(window.IntersectionObserver)new IntersectionObserver(es=>{onScreen=es[es.length-1].isIntersecting;run();},{root}).observe(group);
+    cards.forEach(card=>{
+      card.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hovering=true;focus(card);}});
+      card.addEventListener('click',e=>{ if(e.pointerType==='mouse')return; pinned=pinned===card?null:card; focus(pinned); });
+      card.addEventListener('focus',()=>{if(card.matches(':focus-visible'))focus(card);});
+      card.addEventListener('blur',()=>{pinned=null;focus(null);});
+    });
+    group.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){hovering=false;focus(null);}});
+    run();
+  });
+  root.addEventListener('pointermove',e=>{
+    const card=e.target.closest?.('.ntpc-about-category,.ntpc-about-dept,.ntpc-about-person,.ntpc-about-pillar'); if(!card)return;
+    const r=card.getBoundingClientRect(); card.style.setProperty('--mx',(e.clientX-r.left)+'px'); card.style.setProperty('--my',(e.clientY-r.top)+'px');
+  },{passive:true});
 })();
 </script>
 </body>
